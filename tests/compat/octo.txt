@@ -1,0 +1,54 @@
+# 原版と異なる動作、または原版にない語の試験。互換の合格数に含めない。
+# 書式は common.txt と同じ。
+
+@ OCTO-DOES-01
+> : ZK <BUILDS , DOES> @ ;
+> 11 ZK ZX
+> 22 ZK ZY
+> 901 ZX ZP ZY ZP ZP
+= 11
+= 22
+= 901
+=
+
+@ OCTO-DOES-02
+> : ZK <BUILDS , DOES> DUP @ ;
+> 11 ZK ZX
+> 901 ZX ZP @ ZP ZP
+= 11
+= 11
+= 901
+=
+
+@ OCTO-DEC-01
+> 901 5 1- ZP ZP
+= 4
+= 901
+=
+> 0 32767 - 1 - 1- .
+= 32767
+
+@ OCTO-VARIABLE-01
+> 901 5 VARIABLE ZV
+> ZP ZP
+= 5
+= 901
+=
+> ZV @ .
+= 0
+> 8 ZV ! ZV @ .
+= 8
+
+@ OCTO-CONSTANT-01
+> 901 5 CONSTANT ZC
+> ZP
+= 901
+=
+> ZC .
+= 5
+
+@ OCTO-SPCES-01
+> 901 65 ECHO 0 SPCES 66 ECHO CR ZP
+= AB
+= 901
+=

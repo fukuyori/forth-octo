@@ -1,0 +1,690 @@
+# FORTH/Σ 互換の共通試験。書式と採否の根拠は docs/compat-spec.ja.md。
+# 各ケースは起動直後の状態から始め、最初に : ZP . CR ; を入力する。
+
+@ P2-S-01
+> 1 2 + .
+= 3
+
+@ P2-S-02
+> 65 ECHO CR 66 ECHO CR
+= A
+= B
+=
+
+@ P2-S-04
+> 11 22 ZP ZP
+= 22
+= 11
+=
+
+@ P2-C01-01
+> 901 1 DROP ZP
+= 901
+=
+
+@ P2-C01-02
+> 901 5 DUP ZP ZP ZP
+= 5
+= 5
+= 901
+=
+
+@ P2-C01-03
+> 901 1 2 SWAP ZP ZP ZP
+= 1
+= 2
+= 901
+=
+
+@ P2-C01-04
+> 901 1 2 OVER ZP ZP ZP ZP
+= 1
+= 2
+= 1
+= 901
+=
+
+@ P2-C01-05
+> 901 1 2 3 ROT ZP ZP ZP ZP
+= 1
+= 3
+= 2
+= 901
+=
+
+@ P2-C01-06
+> : ZR >R ZP R> ZP ;
+> 901 1 2 ZR ZP
+= 1
+= 2
+= 901
+=
+
+@ P2-C02-01
+> 32767 1 + .
+= -32768
+
+@ P2-C02-02
+> 32767 .
+= 32767
+> 32768 .
+= -32768
+> 65535 .
+= -1
+> 65536 .
+= 0
+
+@ P2-C02-03
+> 7 5 - .
+= 2
+
+@ P2-C02-04
+> 200 200 * .
+= -25536
+
+@ P2-C02-05
+> 7 3 / .
+= 2
+> 0 7 - 3 / .
+= -2
+> 7 0 3 - / .
+= -2
+> 0 7 - 0 3 - / .
+= 2
+
+@ P2-C02-06
+> 7 3 MOD .
+= 1
+> 0 7 - 3 MOD .
+= -1
+> 7 0 3 - MOD .
+= 1
+> 0 7 - 0 3 - MOD .
+= -1
+
+@ P2-C02-07
+> 901 7 3 /MOD ZP ZP ZP
+= 2
+= 1
+= 901
+=
+
+@ P2-C02-09
+> 901 7 5 MINUS ZP ZP
+= -5
+= 7
+=
+
+@ P2-C02-10
+> 5 ABS .
+= 5
+> 0 5 - ABS .
+= 5
+> 0 32767 - 1 - ABS .
+= -32768
+
+@ P2-C02-11
+> 3 9 MAX .
+= 9
+> 3 9 MIN .
+= 3
+
+@ P2-C02-12
+> 0 1 - 1 MAX .
+= 1
+
+@ P2-C02-13a
+> 901 7 0 / ZP ZP
+=  DIVISION BY ZERO 32767
+= 901
+=
+
+@ P2-C02-13b
+> 901 7 0 MOD ZP ZP
+=  DIVISION BY ZERO 0
+= 901
+=
+
+@ P2-C02-13c
+> 901 7 0 /MOD ZP ZP ZP
+=  DIVISION BY ZERO 32767
+= 0
+= 901
+=
+
+@ P2-ADD-div-neg
+> 901 0 7 - 0 /MOD ZP ZP ZP
+=  DIVISION BY ZERO 32767
+= 0
+= 901
+=
+
+@ P2-ADD-div-zero
+> 901 0 0 /MOD ZP ZP ZP
+=  DIVISION BY ZERO 32767
+= 0
+= 901
+=
+
+@ P2-C03-01
+> 5 5 = .
+= 1
+> 5 6 = .
+= 0
+
+@ P2-C03-02 <>
+> 5 6 <> .
+= 1
+> 6 5 <> .
+= 1
+> 5 5 <> .
+= 0
+
+@ P2-C03-02 <
+> 5 6 < .
+= 1
+> 6 5 < .
+= 0
+> 5 5 < .
+= 0
+
+@ P2-C03-02 >
+> 5 6 > .
+= 0
+> 6 5 > .
+= 1
+> 5 5 > .
+= 0
+
+@ P2-C03-02 <=
+> 5 6 <= .
+= 1
+> 6 5 <= .
+= 0
+> 5 5 <= .
+= 1
+
+@ P2-C03-02 >=
+> 5 6 >= .
+= 0
+> 6 5 >= .
+= 1
+> 5 5 >= .
+= 1
+
+@ P2-C03-03
+> 0 1 - 1 < .
+= 1
+> 32767 32768 < .
+= 0
+
+@ P2-C03-04
+> 0 0= .
+= 1
+> 5 0= .
+= 0
+
+@ P2-C03-05
+> 0 NOT .
+= 1
+> 1 NOT .
+= 0
+> 2 NOT .
+= 0
+
+@ P2-C03-06
+> 5 COM .
+= -6
+
+@ P2-C03-07/08 AND
+> 12 10 AND .
+= 8
+> 0 0 AND .
+= 0
+> 0 1 AND .
+= 0
+> 1 0 AND .
+= 0
+> 1 1 AND .
+= 1
+
+@ P2-C03-07/08 OR
+> 12 10 OR .
+= 14
+> 0 0 OR .
+= 0
+> 0 1 OR .
+= 1
+> 1 0 OR .
+= 1
+> 1 1 OR .
+= 1
+
+@ P2-C03-07/08 XOR
+> 12 10 XOR .
+= 6
+> 0 0 XOR .
+= 0
+> 0 1 XOR .
+= 1
+> 1 0 XOR .
+= 1
+> 1 1 XOR .
+= 0
+
+@ P2-C03-07/08 NAND
+> 12 10 NAND .
+= -9
+> 0 0 NAND .
+= -1
+> 0 1 NAND .
+= -1
+> 1 0 NAND .
+= -1
+> 1 1 NAND .
+= -2
+
+@ P2-C03-07/08 NOR
+> 12 10 NOR .
+= -15
+> 0 0 NOR .
+= -1
+> 0 1 NOR .
+= -2
+> 1 0 NOR .
+= -2
+> 1 1 NOR .
+= -2
+
+@ P2-C04-01
+> 258 SWAB .
+= 513
+
+@ P2-C04-02
+> 258 SWAB SWAB .
+= 258
+
+@ P2-C04-03
+> 255 SWAB .
+= -256
+
+@ P2-C05-01-05
+> HERE . 8 ALLOT
+= {A}
+> 513 {A} ! {A} @ .
+= 513
+> {A} C@ . CR {A} 1 + C@ .
+= 1
+= 2
+> 7 {A} C! {A} @ .
+= 519
+> 901 5 {A} +! ZP
+= 901
+=
+> {A} @ .
+= 524
+> 901 {A} 1+! ZP
+= 901
+=
+> {A} @ .
+= 525
+> 901 {A} 1-! ZP
+= 901
+=
+> {A} @ .
+= 524
+
+@ P2-C05-06
+> HERE . 8 ALLOT
+= {A}
+> 255 {A} !
+> {A} 1+! {A} C@ . CR {A} 1 + C@ .
+= 0
+= 1
+
+@ P2-OSET-0SET
+> 1234 HERE ! 901 HERE 0SET ZP
+= 901
+=
+> HERE @ .
+= 0
+
+@ P2-C05-08
+> HERE . 8 ALLOT
+= {A}
+> 513 {A} !
+> 65 ECHO {A} ? 66 ECHO
+= A513B
+
+@ P2-C06-03
+> 901 4 ARRAY ZB
+> ZP
+= 901
+=
+> 11 0 ZB A! 22 1 ZB A!
+> 0 ZB A@ . CR 1 ZB A@ .
+= 11
+= 22
+
+@ P2-C07-01
+> : ZABCDE 1 ;
+> : ZABCDF 2 ;
+=  WARNING:MULTI DEFINITION ZABCDF
+=
+> ZABCDE . CR ZABCDF .
+= 2
+= 2
+
+@ P2-C07-02
+> : ZABCDE 1 ;
+> : ZABCD 3 ;
+> ZABCDE . CR ZABCD .
+= 1
+= 3
+
+@ P2-C07-03
+> : ZCASE 4 ;
+> ZCASE .
+= 4
+> zcase .
+=
+= zcase  ?
+
+@ P2-C07-04-05
+> : ZD 1 ;
+> : ZE ZD ;
+> : ZD 2 ;
+=  WARNING:MULTI DEFINITION ZD
+=
+> ZD . CR ZE .
+= 2
+= 1
+> FORGET ZD
+> ZD . CR ZE .
+= 1
+= 1
+
+@ P2-C07-06
+> HERE 1 , HERE SWAP - .
+= 2
+
+@ P2-C07-07
+> HERE 1 C, HERE SWAP - .
+= 1
+
+@ P2-C07-08
+> HERE 10 ALLOT HERE SWAP - .
+= 10
+
+@ P2-C08-03
+> : ZN <BUILDS , DOES> ;
+> 33 ZN ZU
+> 901 ZU @ ZP ZP
+= 33
+= 901
+=
+
+@ P2-C09-02b VAR
+> 5 VAR ZV
+> ZV @ .
+= 0
+> 8 ZV ! ZV @ .
+= 8
+
+@ P2-C09-04-05 CONST
+> 901 5 CONST ZC
+> ZP
+= 901
+=
+> ZC .
+= 5
+
+@ P2-C10-01-02
+> : ZI IF 1 ELSE 2 THEN ;
+> 901 0 ZI ZP ZP
+= 2
+= 901
+=
+> 901 1 ZI ZP ZP
+= 1
+= 901
+=
+> 901 2 ZI ZP ZP
+= 1
+= 901
+=
+> 901 0 1 - ZI ZP ZP
+= 1
+= 901
+=
+
+@ P2-C10-03
+> : ZJ IF 1 THEN ;
+> 901 0 ZJ ZP
+= 901
+=
+> 901 1 ZJ ZP ZP
+= 1
+= 901
+=
+
+@ P2-C11-01-02
+> : ZL BEGIN DUP . CR 1 - DUP 0 = END DROP ;
+> 901 3 ZL ZP
+= 3
+= 2
+= 1
+= 901
+=
+> 901 1 ZL ZP
+= 1
+= 901
+=
+
+@ P2-C11-03-04
+> : ZM BEGIN DUP WHILE DUP . CR 1 - REPEAT DROP ;
+> 901 3 ZM ZP
+= 3
+= 2
+= 1
+= 901
+=
+> 901 0 ZM ZP
+= 901
+=
+
+@ P2-C12-01-02
+> : ZF DO I . CR LOOP ;
+> 901 3 0 ZF ZP
+= 0
+= 1
+= 2
+= 901
+=
+> 901 0 0 ZF ZP
+= 0
+= 901
+=
+
+@ P2-C12-03
+> : ZG DO I . CR 2 +LOOP ;
+> 901 5 0 ZG ZP
+= 0
+= 2
+= 4
+= 901
+=
+> 901 4 0 ZG ZP
+= 0
+= 2
+= 901
+=
+
+@ P2-C12-04
+> : ZH DO I . CR 0 1 - +LOOP ;
+> 901 0 3 ZH ZP
+= 3
+= 901
+=
+
+@ P2-LOOPNEG-a
+> : ZH DO I . CR 0 1 - +LOOP ;
+> 901 5 3 ZH ZP
+= 3
+= 2
+= 1
+= 0
+= 901
+=
+
+@ P2-LOOPNEG-c
+> : ZF DO I . CR LOOP ;
+> 901 0 3 ZF ZP
+= 3
+= 901
+=
+
+@ P2-C12-05
+> : ZQ DO I . CR I 1 = IF LEAVE THEN 65 ECHO CR LOOP ;
+> 901 5 0 ZQ ZP
+= 0
+= A
+= 1
+= A
+= 901
+=
+
+@ P2-C13-01
+> HEX FF DEC .
+= 255
+
+@ P2-C13-02
+> OCT 17 DEC .
+= 15
+
+@ P2-C13-03
+> 255 HEX . DEC
+= 00FF
+
+@ P2-C13-04
+> 255 OCT . DEC
+= 000377
+
+@ P2-C13-05
+> DEC BASE @ .
+= 10
+
+@ P2-C13-06
+> 10 DEC .
+= 10
+
+@ P2-C14-01
+> 65 ECHO 5 . 66 ECHO
+= A5B
+
+@ P2-C14-02
+> 65 ECHO 0 5 - . 66 ECHO
+= A-5B
+
+@ P2-C14-03
+> 65 ECHO 65 C. 66 ECHO
+= A65B
+> 65 ECHO 321 C. 66 ECHO
+= A65B
+
+@ P2-C14-03b
+> 65 ECHO HEX 41 C. 141 C. DEC 66 ECHO
+= A4141B
+
+@ P2-C14-04
+> 65 ECHO CR 66 ECHO
+= A
+= B
+
+@ P2-C14-05
+> 65 ECHO SPACE 66 ECHO
+= A B
+
+@ P2-C14-06
+> 901 65 ECHO 3 SPCES 66 ECHO CR ZP
+= A   B
+= 901
+=
+
+@ P2-C14-07
+> HERE . 8 ALLOT
+= {A}
+> 65 {A} C! 66 {A} 1 + C! 67 {A} 2 + C!
+> 901 3 {A} TYPE CR ZP
+= ABC
+= 901
+=
+
+@ P2-C15-01
+> 901 INPUT ZP ZP
+< 12
+= 12
+= 901
+=
+
+@ P2-C15-02
+> 901 INPUT ZP ZP
+< -12
+= -12
+= 901
+=
+
+@ P2-C15-03
+> 901 INPUT ZP ZP
+< 1X
+=   ?
+< 34
+= 34
+= 901
+=
+
+@ P2-C15-04
+> 901 INPUT ZP ZP
+< 40000
+= -25536
+= 901
+=
+
+@ P2-C15-05
+> HEX
+> 901 INPUT ZP ZP
+< FF
+= 00FF
+= 0901
+=
+> DEC
+
+@ P2-C16-02
+> : ZT " AB" TYPE CR ;
+> ZT
+= AB
+=
+
+@ P2-C16-01
+> : ZS " AB" ;
+> 901 ZS ZP ZP ZP
+= {*}
+= 2
+= 901
+=
+
+@ P2-C16-03
+> : ZO " " ;
+> 901 ZO ZP ZP ZP
+= {*}
+= 0
+= 901
+=
+
+@ P2-C16-05 127
+> : ZS " ABCDEFGHIJABCDEFGHIJABCDEFGHIJABCDEFGHIJABCDEFGHIJABCDEFGHIJABCDEFGHIJABCDEFGHIJABCDEFGHIJABCDEFGHIJABCDEFGHIJABCDEFGHIJABCDEFG" ;
+> 901 ZS ZP ZP ZP
+= {*}
+= 127
+= 901
+=
