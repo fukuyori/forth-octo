@@ -9,7 +9,12 @@ image_start:
 ; モニターの G で実行を始める番地。割り込みは禁止したままにする。
 cold:
         di
-        ld sp, RSTACK_TOP
+        ld bc, boot_thread
+        jp forth_start
+
+boot_thread:    DW xt_boot
+xt_boot:        DW code_boot                    ; 戻らない
+code_boot:
         call con_init
         ld hl, boot_message
         call put_text
@@ -51,10 +56,11 @@ boot_message:   DB "FORTH OCTO PC-8001MKIISR", 13, 0
 close_text:     DB "]", 13, 0
 
         INCLUDE "console.asm"
+        INCLUDE "../../cpu/z80/kernel.asm"
 
 LINE_SIZE       EQU 160
 line_buffer:    DS LINE_SIZE
 image_end:
 
         ASSERT cold >= RESIDENT_BASE && cold < OCTO_LIMIT
-        ASSERT image_end <= RSTACK_LIMIT
+        ASSERT image_end <= DSTACK_LIMIT
