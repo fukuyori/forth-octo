@@ -11,12 +11,14 @@ pub fn build(b: *std.Build) void {
     });
     const cmt_tool = b.addExecutable(.{ .name = "cmt", .root_module = cmt_module });
 
-    const assemble = b.addSystemCommand(&.{ sjasmplus, "--nologo", "--nofakes" });
+    const assemble = b.addSystemCommand(&.{ sjasmplus, "--nologo", "--nofakes", "-Wno-backslash" });
     const binary = assemble.addPrefixedOutputFileArg("--raw=", "octo.bin");
     const symbols = assemble.addPrefixedOutputFileArg("--sym=", "octo.sym");
     const listing = assemble.addPrefixedOutputFileArg("--lst=", "octo.lst");
     assemble.addFileArg(b.path("platform/pc8001mkiisr/main.asm"));
-    assemble.addFileInput(b.path("platform/pc8001mkiisr/memory.inc"));
+    for ([_][]const u8{ "memory.inc", "console.asm" }) |name| {
+        assemble.addFileInput(b.path(b.fmt("platform/pc8001mkiisr/{s}", .{name})));
+    }
 
     const convert = b.addRunArtifact(cmt_tool);
     convert.addFileArg(binary);

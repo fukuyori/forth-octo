@@ -19,3 +19,7 @@ SLEEP 500
 TYPE "GC000"
 TIMEOUT 10000
 WAIT "FORTH OCTO PC-8001MKIISR"
+
+# 文字入出力。英字はそのまま打つと大文字、SHIFT を押すと小文字になる。
+TYPE "dup 12+34 ABC"
+WAIT "[DUP 12+34 abc]"

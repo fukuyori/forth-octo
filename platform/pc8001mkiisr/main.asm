@@ -10,44 +10,50 @@ image_start:
 cold:
         di
         ld sp, RSTACK_TOP
-        call text_clear
+        call con_init
         ld hl, boot_message
-        ld de, TEXT_VRAM
-        call text_put
-.halted:
-        jr .halted
+        call put_text
 
-; 文字だけを消し、属性は変えない。
-text_clear:
-        ld hl, TEXT_VRAM
-        ld c, TEXT_ROWS
-        ld de, TEXT_STRIDE - TEXT_CELLS
-.row:
-        ld b, TEXT_CELLS
-        xor a
-.cell:
-        ld (hl), a
+; 文字入出力の試験。1行読み、改行して [ ] で囲んで表示する。
+echo_loop:
+        ld hl, line_buffer
+        ld b, LINE_SIZE
+        call con_getline
+        ld c, a
+        ld a, 13
+        call con_emit
+        ld a, '['
+        call con_emit
+        ld a, c
+        or a
+        jr z, .close
+        ld b, a
+.char:
+        ld a, (hl)
         inc hl
-        djnz .cell
-        add hl, de
-        dec c
-        jr nz, .row
-        ret
+        call con_emit
+        djnz .char
+.close:
+        ld hl, close_text
+        call put_text
+        jr echo_loop
 
-; HL の0終端文字列を DE の画面位置に書く。
-text_put:
+; HL の0終端文字列を出力する。
+put_text:
         ld a, (hl)
         or a
         ret z
-        ld (de), a
         inc hl
-    DUP TEXT_STEP
-        inc de
-    EDUP
-        jr text_put
+        call con_emit
+        jr put_text
 
-boot_message:
-        DB "FORTH OCTO PC-8001MKIISR", 0
+boot_message:   DB "FORTH OCTO PC-8001MKIISR", 13, 0
+close_text:     DB "]", 13, 0
+
+        INCLUDE "console.asm"
+
+LINE_SIZE       EQU 160
+line_buffer:    DS LINE_SIZE
 image_end:
 
         ASSERT cold >= RESIDENT_BASE && cold < OCTO_LIMIT
