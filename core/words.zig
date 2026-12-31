@@ -5,16 +5,20 @@
 pub const Word = struct {
     name: []const u8,
     xt: []const u8,
+    /// 実行に必要なデータスタックの個数。対話ループがスタックの不足を調べるのに使う
+    needs: u2 = 0,
     immediate: bool = false,
 };
 
 pub const words = [_]Word{
-    .{ .name = "DROP", .xt = "xt_drop" },
-    .{ .name = "DUP", .xt = "xt_dup" },
-    .{ .name = "SWAP", .xt = "xt_swap" },
-    .{ .name = "OVER", .xt = "xt_over" },
-    .{ .name = "ROT", .xt = "xt_rot" },
-    .{ .name = ">R", .xt = "xt_to_r" },
+    .{ .name = "DROP", .xt = "xt_drop", .needs = 1 },
+    .{ .name = "DUP", .xt = "xt_dup", .needs = 1 },
+    .{ .name = "SWAP", .xt = "xt_swap", .needs = 2 },
+    .{ .name = "OVER", .xt = "xt_over", .needs = 2 },
+    .{ .name = "ROT", .xt = "xt_rot", .needs = 3 },
+    .{ .name = ">R", .xt = "xt_to_r", .needs = 1 },
     .{ .name = "R>", .xt = "xt_r_from" },
-    .{ .name = "+", .xt = "xt_plus" },
+    .{ .name = "+", .xt = "xt_plus", .needs = 2 },
+    .{ .name = ".", .xt = "xt_dot", .needs = 1 },
+    .{ .name = "CR", .xt = "xt_cr" },
 };

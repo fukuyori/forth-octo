@@ -1,0 +1,257 @@
+# 対話ループ、数の読取り、. の試験。書式は tests/compat/common.txt と同じ。
+# Forth Octo の試験で、互換の合格数に含めない。スタックの深さは、続けて . を実行し、
+# 不足のエラーになるまでの個数で調べる。不足の表示は末尾にも空白が1個ある。
+
+@ NUMBER-RANGE
+> 0 .
+= 0
+> 32767 .
+= 32767
+> 32768 .
+= -32768
+> 65535 .
+= -1
+> 65536 .
+= 0
+> 65537 .
+= 1
+
+@ NUMBER-MINUS
+> -1 .
+= -1
+> -32768 .
+= -32768
+> -32769 .
+= 32767
+> -0 .
+= 0
+> -65535 .
+= 1
+> -258 . CR 258 .
+= -258
+= 258
+
+@ NUMBER-LONG
+> 123456789012345678901234567890 .
+= 2770
+> 00000000000000000000000000000000000000007 .
+= 7
+> -123456789012345678901234567890 .
+= -2770
+
+@ NUMBER-DIGITS
+> 1 . 10 . 100 . 1000 . 10000 .
+= 110100100010000
+> 9 . CR 99 . CR 12345 . CR -12345 .
+= 9
+= 99
+= 12345
+= -12345
+> 256 . CR 2560 . CR 2569 . CR 25600 . CR 5120 .
+= 256
+= 2560
+= 2569
+= 25600
+= 5120
+
+@ NOT-MINUS
+> -
+=
+= -  ?
+
+@ NOT-SUFFIX
+> 12A
+=
+= 12A  ?
+
+@ NOT-HEX
+> FF
+=
+= FF  ?
+
+@ NOT-SIGN
+> --5
+=
+= --5  ?
+> 5-
+=
+= 5-  ?
+> +5
+=
+= +5  ?
+> 1-2
+=
+= 1-2  ?
+
+@ NOT-BETWEEN
+> 1:2
+=
+= 1:2  ?
+> 1/2
+=
+= 1/2  ?
+
+@ LOWER-CASE
+> 5 dup
+=
+= dup  ?
+> cr
+=
+= cr  ?
+
+@ UNKNOWN-DISCARD
+> 1 . NOWORD 2 .
+= 1
+= NOWORD  ?
+> .
+=  STACK UNDER FLOW ! 
+
+@ UNKNOWN-LONG
+> ABCDEFGHIJKLMNOPQRSTUVWXYZABCDEFGHIJKLMN
+=
+= ABCDEFGHIJKLMNOPQRSTUVWXYZABCDEFGHIJKLMN  ?
+
+@ HIDDEN
+> LIT
+=
+= LIT  ?
+> EXIT
+=
+= EXIT  ?
+
+@ BLANK
+> 
+>    
+> 7
+>  
+> .
+= 7
+
+@ SPACES
+>    1    2   +   .   
+= 3
+>  .
+=  STACK UNDER FLOW ! 
+
+@ ONE-LETTER
+> 7 .
+= 7
+> 8
+> .
+= 8
+
+@ LINE-160
+> 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 + + + + + + + + + + + + + + + + + + + + + + + + + + + + + + + + + + + + + + +  .
+= 40
+> .
+=  STACK UNDER FLOW ! 
+
+@ LINE-160-WORD
+> 0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000042
+> .
+= 42
+
+@ KEEP-STACK
+> 901 1
+> 2 3
+> + . CR
+= 5
+=
+> . CR . CR
+= 1
+= 901
+=
+> .
+=  STACK UNDER FLOW ! 
+
+@ KEEP-RETURN
+> 901 5 >R 6
+> R> . CR . CR .
+= 5
+= 6
+= 901
+> .
+=  STACK UNDER FLOW ! 
+
+@ WORDS
+> 901 1 2 SWAP . . CR
+= 12
+=
+> 1 2 OVER . . . CR
+= 121
+=
+> 1 2 3 ROT . . . CR
+= 132
+=
+> 5 DUP . . 4 DROP CR .
+= 55
+= 901
+
+@ UNDER-PLUS
+> +
+=  STACK UNDER FLOW ! 
+> 1 +
+=  STACK UNDER FLOW ! 
+> 2 3 + .
+= 5
+
+@ UNDER-DOT
+> .
+=  STACK UNDER FLOW ! 
+> 1 . . 2 .
+= 1 STACK UNDER FLOW ! 
+
+@ UNDER-DROP
+> DROP
+=  STACK UNDER FLOW ! 
+> 1 DROP DROP
+=  STACK UNDER FLOW ! 
+
+@ UNDER-ROT
+> ROT
+=  STACK UNDER FLOW ! 
+> 1 ROT
+=  STACK UNDER FLOW ! 
+> 1 2 ROT
+=  STACK UNDER FLOW ! 
+> 1 2 3 ROT . . .
+= 132
+
+@ UNDER-DUP
+> DUP
+=  STACK UNDER FLOW ! 
+
+@ UNDER-SWAP
+> SWAP
+=  STACK UNDER FLOW ! 
+> 1 SWAP
+=  STACK UNDER FLOW ! 
+
+@ UNDER-OVER
+> OVER
+=  STACK UNDER FLOW ! 
+> 1 OVER
+=  STACK UNDER FLOW ! 
+
+@ UNDER-TO-R
+> >R
+=  STACK UNDER FLOW ! 
+
+@ UNDER-R-FROM
+> R>
+=  STACK UNDER FLOW ! 
+> 5 >R R> R>
+=  STACK UNDER FLOW ! 
+> .
+=  STACK UNDER FLOW ! 
+
+@ ERROR-CLEARS
+> 1 2 >R NOWORD
+=
+= NOWORD  ?
+> .
+=  STACK UNDER FLOW ! 
+> 3 R>
+=  STACK UNDER FLOW ! 
+> 4 .
+= 4

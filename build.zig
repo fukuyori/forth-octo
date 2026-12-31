@@ -12,21 +12,39 @@ pub fn build(b: *std.Build) void {
 
     const cmt_module = hostModule(b, "tools/cmt.zig");
     const dict_module = hostModule(b, "tools/dict.zig");
-    dict_module.addImport("words", hostModule(b, "core/words.zig"));
+    const compat_module = hostModule(b, "tools/compat.zig");
+    const words_module = hostModule(b, "core/words.zig");
+    dict_module.addImport("words", words_module);
+    compat_module.addImport("words", words_module);
     const tools: Tools = .{
         .sjasmplus = sjasmplus,
         .dict = b.addExecutable(.{ .name = "dict", .root_module = dict_module }),
         .cmt = b.addExecutable(.{ .name = "cmt", .root_module = cmt_module }),
     };
 
+    const select = b.addRunArtifact(b.addExecutable(.{ .name = "compat", .root_module = compat_module }));
+    const cases = select.addOutputFileArg("cases.bin");
+    const report = select.addOutputFileArg("compat.txt");
+    for ([_][2][]const u8{
+        .{ "--available", "tests/compat/common.txt" },
+        .{ "--available", "tests/compat/octo.txt" },
+        .{ "--all", "tests/core/interpreter.txt" },
+    }) |item| {
+        select.addArg(item[0]);
+        select.addFileArg(b.path(item[1]));
+    }
+    b.getInstallStep().dependOn(&b.addInstallFile(report, "pc8001mkiisr/test/compat.txt").step);
+
     const test_step = b.step("test", "ROM不要の公開試験（初期辞書、配置、CMT生成の検査）");
-    for ([_]*std.Build.Module{ cmt_module, dict_module }) |module| {
+    for ([_]*std.Build.Module{ cmt_module, dict_module, compat_module }) |module| {
         test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = module })).step);
     }
     for ([_]Image{
         .{ .source = "platform/pc8001mkiisr/main.asm", .output = "pc8001mkiisr/octo", .dictionary = true },
         .{ .source = "tests/pc8001mkiisr/kernel.asm", .output = "pc8001mkiisr/test/kernel", .dictionary = false },
         .{ .source = "tests/pc8001mkiisr/dictionary.asm", .output = "pc8001mkiisr/test/dictionary", .dictionary = true },
+        .{ .source = "tests/pc8001mkiisr/number.asm", .output = "pc8001mkiisr/test/number", .dictionary = false },
+        .{ .source = "tests/pc8001mkiisr/compat.asm", .output = "pc8001mkiisr/test/compat", .dictionary = true, .data = cases },
     }) |image| test_step.dependOn(addImage(b, tools, image));
 }
 
@@ -40,6 +58,8 @@ const Image = struct {
     output: []const u8,
     /// 末尾に初期辞書を付ける
     dictionary: bool,
+    /// ソースが INCBIN で読む生成ファイル
+    data: ?std.Build.LazyPath = null,
 };
 
 /// アセンブルし、必要なら初期辞書を付け、CMT に変換して配置する。
@@ -49,12 +69,16 @@ fn addImage(b: *std.Build, tools: Tools, image: Image) *std.Build.Step {
     var binary = assemble.addPrefixedOutputFileArg("--raw=", b.fmt("{s}.bin", .{name}));
     var symbols = assemble.addPrefixedOutputFileArg("--sym=", b.fmt("{s}.sym", .{name}));
     const listing = assemble.addPrefixedOutputFileArg("--lst=", b.fmt("{s}.lst", .{name}));
+    if (image.data) |data| assemble.addPrefixedDirectoryArg("--inc=", data.dirname());
     assemble.addFileArg(b.path(image.source));
     for ([_][]const u8{
         "platform/pc8001mkiisr/memory.inc",
         "platform/pc8001mkiisr/console.asm",
         "cpu/z80/kernel.asm",
         "cpu/z80/dictionary.asm",
+        "cpu/z80/number.asm",
+        "cpu/z80/interpreter.asm",
+        "tests/pc8001mkiisr/pattern.inc",
         "tests/pc8001mkiisr/testlib.inc",
     }) |path| assemble.addFileInput(b.path(path));
 

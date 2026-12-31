@@ -154,9 +154,11 @@ finish:
         ld hl, PATTERN_LOW
         ld bc, RESIDENT_BASE - PATTERN_LOW
         call check_pattern
+        call nz, memory_changed
         ld hl, PATTERN_HIGH
         ld bc, DSTACK_LIMIT - PATTERN_HIGH
         call check_pattern
+        call nz, memory_changed
         ld a, (bad_count)
         or a
         ld hl, fail_text
@@ -170,35 +172,13 @@ finish:
 .halt:
         jr .halt
 
-; HL から BC バイトに、番地の上位と下位の排他的論理和を書く。
-fill_pattern:
-        ld a, h
-        xor l
-        ld (hl), a
-        inc hl
-        dec bc
-        ld a, b
-        or c
-        jr nz, fill_pattern
-        ret
-
-; fill_pattern の値が残っていなければ、番地によらず1件の失敗として数える。
-check_pattern:
-        ld a, h
-        xor l
-        cp (hl)
-        jr nz, .changed
-        inc hl
-        dec bc
-        ld a, b
-        or c
-        jr nz, check_pattern
-        ret
-.changed:
+memory_changed:
         ld hl, bad_count
         inc (hl)
         ld hl, memory_text
         jp put_text
+
+        INCLUDE "pattern.inc"
 
 put_text:
         ld a, (hl)

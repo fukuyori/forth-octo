@@ -5,7 +5,7 @@
         INCLUDE "../../platform/pc8001mkiisr/memory.inc"
 
 PATTERN_LOW     EQU DICT_BASE + $300            ; この手前までは試験で見出しを書く
-PATTERN_HIGH    EQU dict_latest + 1024          ; 初期辞書の分を空ける
+PATTERN_HIGH    EQU dict_initial + 1024          ; 初期辞書の分を空ける
 
         ORG RESIDENT_BASE
 
@@ -150,10 +150,11 @@ code_set_here:
         ld (dict_here), hl
         jp next
 
-; ( -- ) 最新の見出しの番地を記録する
+; ( -- ) 辞書を初期状態にして、最新の見出しの番地を記録する
 xt_save:        DW code_save
 code_save:
-        ld hl, (dict_latest)
+        call dict_reset
+        ld hl, (dict_initial)
         ld (saved_latest), hl
         jp next
 
@@ -172,6 +173,10 @@ code_state:
         INCLUDE "../../platform/pc8001mkiisr/console.asm"
         INCLUDE "../../cpu/z80/kernel.asm"
         INCLUDE "../../cpu/z80/dictionary.asm"
+        INCLUDE "../../cpu/z80/number.asm"
+
+; 対話ループを含めないので、語の一覧にある CR の代わりを置く
+xt_cr:          DW next
 
 ; 名前。長さと文字列の並び
 
@@ -183,6 +188,8 @@ s_rot:          DB 3, "ROT"
 s_to_r:         DB 2, ">R"
 s_r_from:       DB 2, "R>"
 s_plus:         DB 1, "+"
+s_dot:          DB 1, "."
+s_cr:           DB 2, "CR"
 s_lit:          DB 3, "LIT"
 s_exit:         DB 4, "EXIT"
 s_execute:      DB 7, "EXECUTE"
@@ -242,6 +249,8 @@ t_all:
         LOOK s_to_r
         LOOK s_r_from
         LOOK s_plus
+        LOOK s_dot
+        LOOK s_cr
         DW xt_end
 
 t_hidden:
@@ -457,6 +466,8 @@ t_last:
         LOOK s_to_r
         LOOK s_r_from
         LOOK s_plus
+        LOOK s_dot
+        LOOK s_cr
         DW xt_state
         DW xt_end
 
@@ -468,8 +479,9 @@ cases:
         DW DICT_BASE, 0
         DB "ALL", 0
         DW t_all
-        DB 8
+        DB 10
         DW xt_drop, xt_dup, xt_swap, xt_over, xt_rot, xt_to_r, xt_r_from, xt_plus
+        DW xt_dot, xt_cr
         DB 0
         DB "HIDDEN", 0
         DW t_hidden
@@ -581,8 +593,9 @@ cases:
         DB FULL_STACK
         DB "LAST", 0
         DW t_last
-        DB 8
+        DB 10
         DW xt_drop, xt_dup, xt_swap, xt_over, xt_rot, xt_to_r, xt_r_from, xt_plus
+        DW xt_dot, xt_cr
         DB 2
         DW DICT_BASE, 0
         DB 0
@@ -597,5 +610,5 @@ add_xt:         DW 0
 add_flag:       DW 0
 saved_latest:   DW 0
 
-dict_latest:                                    ; 初期辞書が付く。以後に何も置かない
+dict_initial:                                   ; 初期辞書が付く。以後に何も置かない
         ASSERT PATTERN_HIGH < DSTACK_LIMIT

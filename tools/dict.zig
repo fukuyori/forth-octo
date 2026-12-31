@@ -3,7 +3,7 @@
 //! 使い方: dict little|big 入力.bin 入力.sym 出力.bin 出力.sym
 //!
 //! 初期辞書は、最新の見出しの番地を入れる1セルと、見出しの並びからなる。先頭の番地は
-//! ラベル dict_latest で、アセンブラ側ではイメージの終わりに当たる。見出しの形は
+//! ラベル dict_initial で、アセンブラ側ではイメージの終わりに当たる。見出しの形は
 //! cpu/z80/dictionary.asm に記す。番地はアセンブルの後に決まるため、再アセンブルは要らない。
 const std = @import("std");
 const symbols = @import("symbols.zig");
@@ -12,6 +12,7 @@ const Word = core.Word;
 
 const length_max = 31;
 const name_keep = 5;
+const needs_shift = 5;
 const immediate_flag = 0x80;
 
 const DictError = error{ InvalidName, NameTooLong, DuplicateName, MissingSymbol, XtOutsideImage, AddressOverflow };
@@ -40,7 +41,7 @@ fn build(
     failed: *?Word,
 ) (DictError || error{OutOfMemory})![]u8 {
     const image_start = try symbols.find(symbol_text, "image_start");
-    const base = try symbols.find(symbol_text, "dict_latest");
+    const base = try symbols.find(symbol_text, "dict_initial");
     var out: std.ArrayList(u8) = .empty;
     errdefer out.deinit(gpa);
     try out.appendNTimes(gpa, 0, 2);
@@ -54,8 +55,9 @@ fn build(
         const address = std.math.cast(u16, base + out.items.len) orelse return error.AddressOverflow;
         try appendCell(gpa, &out, latest, endian);
         try appendCell(gpa, &out, @intCast(xt), endian);
-        const flag: u8 = if (word.immediate) immediate_flag else 0;
-        try out.append(gpa, flag | @as(u8, @intCast(word.name.len)));
+        const immediate: u8 = if (word.immediate) immediate_flag else 0;
+        const needs = @as(u8, word.needs) << needs_shift;
+        try out.append(gpa, immediate | needs | @as(u8, @intCast(word.name.len)));
         try out.appendSlice(gpa, kept(word.name));
         latest = address;
     }
@@ -85,9 +87,9 @@ pub fn main(init: std.process.Init) !void {
     const symbol_text = try cwd.readFileAlloc(io, args[3], arena, .limited(1 << 20));
 
     const start = try symbols.find(symbol_text, "image_start");
-    const base = try symbols.find(symbol_text, "dict_latest");
+    const base = try symbols.find(symbol_text, "dict_initial");
     if (start + image.len != base) {
-        std.debug.print("dict_latest (0x{X}) がイメージの終わり (0x{X}) と一致しません\n", .{ base, start + image.len });
+        std.debug.print("dict_initial (0x{X}) がイメージの終わり (0x{X}) と一致しません\n", .{ base, start + image.len });
         return error.LengthMismatch;
     }
     var failed: ?Word = null;
@@ -111,7 +113,7 @@ const test_symbols =
     \\xt_b: EQU 0x0000C134
     \\xt_low: EQU 0x0000BFFF
     \\xt_high: EQU 0x0000C200
-    \\dict_latest: EQU 0x0000C200
+    \\dict_initial: EQU 0x0000C200
     \\
 ;
 
@@ -123,7 +125,7 @@ fn expectFailure(expected: DictError, words: []const Word) !void {
 
 const sample = [_]Word{
     .{ .name = "+", .xt = "xt_a" },
-    .{ .name = "ABCDEF", .xt = "xt_b", .immediate = true },
+    .{ .name = "ABCDEF", .xt = "xt_b", .needs = 3, .immediate = true },
 };
 
 test "下位バイト先行の見出しを作る" {
@@ -132,7 +134,7 @@ test "下位バイト先行の見出しを作る" {
     defer testing.allocator.free(bytes);
     try testing.expectEqualSlices(u8, &([_]u8{ 0x08, 0xC2 } ++
         [_]u8{ 0x00, 0x00, 0x12, 0xC0, 0x01 } ++ "+".* ++
-        [_]u8{ 0x02, 0xC2, 0x34, 0xC1, 0x86 } ++ "ABCDE".*), bytes);
+        [_]u8{ 0x02, 0xC2, 0x34, 0xC1, 0xE6 } ++ "ABCDE".*), bytes);
     try testing.expectEqual(null, failed);
 }
 
@@ -142,7 +144,7 @@ test "上位バイト先行の見出しを作る" {
     defer testing.allocator.free(bytes);
     try testing.expectEqualSlices(u8, &([_]u8{ 0xC2, 0x08 } ++
         [_]u8{ 0x00, 0x00, 0xC0, 0x12, 0x01 } ++ "+".* ++
-        [_]u8{ 0xC2, 0x02, 0xC1, 0x34, 0x86 } ++ "ABCDE".*), bytes);
+        [_]u8{ 0xC2, 0x02, 0xC1, 0x34, 0xE6 } ++ "ABCDE".*), bytes);
 }
 
 test "語がなければ最新の見出しは0になる" {
