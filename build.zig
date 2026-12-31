@@ -48,6 +48,7 @@ pub fn build(b: *std.Build) void {
         .{ .source = "tests/pc8001mkiisr/number.asm", .output = "pc8001mkiisr/test/number", .dictionary = false },
         .{ .source = "tests/pc8001mkiisr/compat.asm", .output = "pc8001mkiisr/test/compat", .dictionary = true, .data = compat_cases },
         .{ .source = "tests/pc8001mkiisr/graphics.asm", .output = "pc8001mkiisr/test/graphics", .dictionary = true, .data = graphics_cases },
+        .{ .source = "tests/pc8001mkiisr/load.asm", .output = "pc8001mkiisr/test/load", .dictionary = true },
     }) |image| test_step.dependOn(addImage(b, tools, image));
 }
 
