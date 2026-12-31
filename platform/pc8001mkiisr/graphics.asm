@@ -21,6 +21,7 @@ cap_table:
         DW 1                                    ; GPUT はどの x でも同じ手順で描く
         DW 1                                    ; 文字の画面を重ねて表示する
         DW 6146
+        DW FRAME_MSEC + 1                       ; MSEC は垂直帰線ごとに進む
 CAP_COUNT       EQU ($ - cap_table) / 2
 
 gfx_active:     DB 0

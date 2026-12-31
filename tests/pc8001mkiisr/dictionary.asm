@@ -236,6 +236,8 @@ xt_cr:          DW next
 xt_colon:       DW next
 xt_semicolon:   DW next
         INCLUDE "stub.asm"
+xt_msec:        DW next
+xt_keys:        DW next
 
 ; 名前。長さと文字列の並び
 
@@ -263,6 +265,8 @@ s_shape:        DB 5, "SHAPE"
 s_gput:         DB 4, "GPUT"
 s_gshow:        DB 5, "GSHOW"
 s_gget:         DB 4, "GGET"
+s_msec:         DB 4, "MSEC"
+s_keys:         DB 4, "KEYS"
 s_lit:          DB 3, "LIT"
 s_exit:         DB 4, "EXIT"
 s_execute:      DB 7, "EXECUTE"
@@ -348,6 +352,8 @@ t_all:
         LOOK s_gput
         LOOK s_gshow
         LOOK s_gget
+        LOOK s_msec
+        LOOK s_keys
         DW xt_end
 
 t_hidden:
@@ -614,6 +620,8 @@ t_last:
         LOOK s_gput
         LOOK s_gshow
         LOOK s_gget
+        LOOK s_msec
+        LOOK s_keys
         DW xt_state
         DW xt_end
 
@@ -625,11 +633,12 @@ cases:
         DW DICT_BASE, 0
         DB "ALL", 0
         DW t_all
-        DB 24
+        DB 26
         DW xt_drop, xt_dup, xt_swap, xt_over, xt_rot, xt_to_r, xt_r_from, xt_plus
         DW xt_star, xt_dot, xt_cr, xt_colon, xt_semicolon
         DW xt_cap, xt_gopen, xt_gend, xt_gclr, xt_gdot, xt_gline
         DW xt_gbox, xt_shape, xt_gput, xt_gshow, xt_gget
+        DW xt_msec, xt_keys
         DB 0
         DB "HIDDEN", 0
         DW t_hidden
@@ -766,11 +775,12 @@ cases:
         DW DICT_LIMIT, 0, DICT_LIMIT, 0, DICT_LIMIT, 0, DICT_LIMIT - 1, 0, DICT_LIMIT - 10, 0
         DB "LAST", 0
         DW t_last
-        DB 24
+        DB 26
         DW xt_drop, xt_dup, xt_swap, xt_over, xt_rot, xt_to_r, xt_r_from, xt_plus
         DW xt_star, xt_dot, xt_cr, xt_colon, xt_semicolon
         DW xt_cap, xt_gopen, xt_gend, xt_gclr, xt_gdot, xt_gline
         DW xt_gbox, xt_shape, xt_gput, xt_gshow, xt_gget
+        DW xt_msec, xt_keys
         DB 2
         DW DICT_BASE, 0
         DB 0

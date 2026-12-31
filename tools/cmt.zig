@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 //! 生バイナリを、PC-8001 系モニターの L で読める CMT に変換する。
 //! 使い方: cmt 入力.bin シンボル表.sym 出力.cmt
+//!         cmt --data 入力.bin 出力.cmt
+//! --data は、試験イメージが使うデータを $9000 から読み込むテープにする。
 const std = @import("std");
 const symbols = @import("symbols.zig");
 
@@ -11,7 +13,7 @@ const record_size = 128;
 
 const Layout = struct { start: u32, end: u32, entry: u32, limit: u32 };
 
-const LayoutError = error{ MissingSymbol, LengthMismatch, OutsideOctoArea, StackOverlap, EntryOutsideImage, EntryNotResident };
+const LayoutError = error{ MissingSymbol, LengthMismatch, OutsideOctoArea, StackOverlap, DataTooLong, EntryOutsideImage, EntryNotResident };
 
 /// limit はスタックの下端で、イメージはそこまでに収める。
 fn readLayout(symbol_text: []const u8) LayoutError!Layout {
@@ -29,6 +31,11 @@ fn checkLayout(layout: Layout, length: usize) LayoutError!void {
     if (layout.end > layout.limit) return error.StackOverlap;
     if (layout.entry < layout.start or layout.entry >= layout.end) return error.EntryOutsideImage;
     if (layout.entry < resident_base) return error.EntryNotResident;
+}
+
+/// データは常駐部の手前までに収める。
+fn checkData(length: usize) LayoutError!void {
+    if (octo_base + length > resident_base) return error.DataTooLong;
 }
 
 /// 対象のバイトと合わせて 256 を法に 0 になる値。
@@ -64,10 +71,15 @@ pub fn main(init: std.process.Init) !void {
     const io = init.io;
     const args = try init.minimal.args.toSlice(arena);
     if (args.len != 4) {
-        std.debug.print("usage: cmt input.bin symbols.sym output.cmt\n", .{});
+        std.debug.print("usage: cmt input.bin symbols.sym output.cmt\n       cmt --data input.bin output.cmt\n", .{});
         return error.InvalidArguments;
     }
     const cwd = std.Io.Dir.cwd();
+    if (std.mem.eql(u8, args[1], "--data")) {
+        const data = try cwd.readFileAlloc(io, args[2], arena, .limited(0x10000));
+        try checkData(data.len);
+        return cwd.writeFile(io, .{ .sub_path = args[3], .data = try encode(arena, octo_base, data) });
+    }
     const binary = try cwd.readFileAlloc(io, args[1], arena, .limited(0x10000));
     const symbol_text = try cwd.readFileAlloc(io, args[2], arena, .limited(1 << 20));
     const layout = try readLayout(symbol_text);
@@ -113,5 +125,7 @@ test "配置の誤りを拒否する" {
     try testing.expectError(error.EntryOutsideImage, checkLayout(.{ .start = 0xC000, .end = 0xC010, .entry = 0xC010, .limit = 0xE000 }, 16));
     try testing.expectError(error.EntryNotResident, checkLayout(.{ .start = 0x9000, .end = 0xC010, .entry = 0xBFFF, .limit = 0xE000 }, 0x3010));
     try checkLayout(.{ .start = 0xC000, .end = 0xC010, .entry = 0xC000, .limit = 0xC010 }, 16);
+    try checkData(0x3000);
+    try testing.expectError(error.DataTooLong, checkData(0x3001));
     try testing.expectError(error.StackOverlap, checkLayout(.{ .start = 0xC000, .end = 0xC010, .entry = 0xC000, .limit = 0xC00F }, 16));
 }

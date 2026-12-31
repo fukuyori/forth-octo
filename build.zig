@@ -23,24 +23,18 @@ pub fn build(b: *std.Build) void {
     };
 
     const compat_tool = b.addExecutable(.{ .name = "compat", .root_module = compat_module });
-    // 1つのイメージに収まり、並列に試験できるように分ける。
+    // テープの読込みが試験時間の大半を占めるので、描画の有無だけで2つにまとめる。
     const compat_cases = addCases(b, compat_tool, "compat", &.{
         .{ "--available", "tests/compat/common.txt" },
         .{ "--available", "tests/compat/octo.txt" },
         .{ "--all", "tests/core/interpreter.txt" },
-    });
-    const definition_cases = addCases(b, compat_tool, "definition", &.{
         .{ "--all", "tests/core/definition.txt" },
-    });
-    const limits_cases = addCases(b, compat_tool, "limits", &.{
         .{ "--all", "tests/core/limits.txt" },
     });
-
     const graphics_cases = addCases(b, compat_tool, "graphics", &.{
         .{ "--all", "tests/core/graphics.txt" },
-    });
-    const shape_cases = addCases(b, compat_tool, "shape", &.{
         .{ "--all", "tests/core/shape.txt" },
+        .{ "--all", "tests/core/time.txt" },
     });
 
     const test_step = b.step("test", "ROM不要の公開試験（初期辞書、配置、CMT生成の検査）");
@@ -53,10 +47,7 @@ pub fn build(b: *std.Build) void {
         .{ .source = "tests/pc8001mkiisr/dictionary.asm", .output = "pc8001mkiisr/test/dictionary", .dictionary = true },
         .{ .source = "tests/pc8001mkiisr/number.asm", .output = "pc8001mkiisr/test/number", .dictionary = false },
         .{ .source = "tests/pc8001mkiisr/compat.asm", .output = "pc8001mkiisr/test/compat", .dictionary = true, .data = compat_cases },
-        .{ .source = "tests/pc8001mkiisr/compat.asm", .output = "pc8001mkiisr/test/definition", .dictionary = true, .data = definition_cases },
-        .{ .source = "tests/pc8001mkiisr/compat.asm", .output = "pc8001mkiisr/test/limits", .dictionary = true, .data = limits_cases },
         .{ .source = "tests/pc8001mkiisr/graphics.asm", .output = "pc8001mkiisr/test/graphics", .dictionary = true, .data = graphics_cases },
-        .{ .source = "tests/pc8001mkiisr/graphics.asm", .output = "pc8001mkiisr/test/shape", .dictionary = true, .data = shape_cases },
     }) |image| test_step.dependOn(addImage(b, tools, image));
 }
 
@@ -88,7 +79,7 @@ const Image = struct {
     output: []const u8,
     /// 末尾に初期辞書を付ける
     dictionary: bool,
-    /// ソースが INCBIN で読む生成ファイル
+    /// イメージより先に $9000 から読み込むデータ。`output`-data.cmt にする
     data: ?std.Build.LazyPath = null,
 };
 
@@ -99,17 +90,18 @@ fn addImage(b: *std.Build, tools: Tools, image: Image) *std.Build.Step {
     var binary = assemble.addPrefixedOutputFileArg("--raw=", b.fmt("{s}.bin", .{name}));
     var symbols = assemble.addPrefixedOutputFileArg("--sym=", b.fmt("{s}.sym", .{name}));
     const listing = assemble.addPrefixedOutputFileArg("--lst=", b.fmt("{s}.lst", .{name}));
-    if (image.data) |data| assemble.addPrefixedDirectoryArg("--inc=", data.dirname());
     assemble.addFileArg(b.path(image.source));
     for ([_][]const u8{
         "platform/pc8001mkiisr/memory.inc",
         "platform/pc8001mkiisr/console.asm",
         "platform/pc8001mkiisr/graphics.asm",
+        "platform/pc8001mkiisr/interrupt.asm",
         "cpu/z80/kernel.asm",
         "cpu/z80/dictionary.asm",
         "cpu/z80/number.asm",
         "cpu/z80/interpreter.asm",
         "cpu/z80/graphics.asm",
+        "cpu/z80/time.asm",
         "tests/pc8001mkiisr/compat.asm",
         "tests/pc8001mkiisr/helpers.asm",
         "tests/pc8001mkiisr/pattern.inc",
@@ -130,6 +122,14 @@ fn addImage(b: *std.Build, tools: Tools, image: Image) *std.Build.Step {
     convert.addFileArg(binary);
     convert.addFileArg(symbols);
     const tape = convert.addOutputFileArg(b.fmt("{s}.cmt", .{name}));
+    if (image.data) |data| {
+        const convert_data = b.addRunArtifact(tools.cmt);
+        convert_data.addArg("--data");
+        convert_data.addFileArg(data);
+        const data_tape = convert_data.addOutputFileArg(b.fmt("{s}-data.cmt", .{name}));
+        b.getInstallStep().dependOn(&b.addInstallFile(data_tape, b.fmt("{s}-data.cmt", .{image.output})).step);
+        convert.step.dependOn(&convert_data.step);
+    }
 
     for ([_]struct { std.Build.LazyPath, []const u8 }{
         .{ binary, "bin" }, .{ symbols, "sym" }, .{ listing, "lst" }, .{ tape, "cmt" },

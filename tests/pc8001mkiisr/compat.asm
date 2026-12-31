@@ -1,8 +1,11 @@
 ; SPDX-License-Identifier: MIT
 ; 試験ファイル（tests/compat、tests/core）を実行し、出力を照合する試験イメージ。
 ; 対話ループの文字入出力を差し替え、入力を試験データから与えて、出力を1文字ずつ比べる。
-; ケースごとに forth_cold から始める。データは tools/compat.zig が作る。build.zig が、試験ファイルの
-; 組ごとに別のイメージ（compat、definition、limits、graphics、shape）を作る。
+; ケースごとに forth_cold から始める。割り込みは製品と同じ処理で受け付けたまま進める。
+;
+; データは tools/compat.zig が作り、$9000 から読み込む。定義の領域を空けるため、始めに
+; ROM と同じ番地の下位RAMへ写し、終わるまで下位RAMを選んでおく。ROM は使わない。
+; やり直すときは、データも読み込み直すこと。
 
         INCLUDE "../../platform/pc8001mkiisr/memory.inc"
 
@@ -10,12 +13,22 @@ PATTERN_LOW     EQU DICT_BASE + $800            ; この前後は試験で定義
 PATTERN_LOW_END EQU DICT_LIMIT - $1500
 PATTERN_HIGH    EQU dict_initial + 320         ; 初期辞書の分を空ける
 
+PORT_LOW_RAM    EQU $E2
+LOW_RAM         EQU $11                         ; $0000～$7FFF の読出しと書込みを RAM にする
+cases           EQU 0
+
         ORG RESIDENT_BASE
 
 image_start:
-cold:
-        di
-        ld sp, DSTACK_TOP
+        INCLUDE "../../platform/pc8001mkiisr/interrupt.asm"
+
+main:
+        ld a, LOW_RAM
+        out (PORT_LOW_RAM), a
+        ld hl, DICT_BASE
+        ld de, cases
+        ld bc, DICT_LIMIT - DICT_BASE
+        ldir
         call screen.con_init
         ld hl, PATTERN_LOW
         ld bc, RESIDENT_BASE - PATTERN_LOW
@@ -329,9 +342,7 @@ case_bad:       DB 0
         ELSE
         INCLUDE "stub.asm"
         ENDIF
-
-cases:
-        INCBIN "cases.bin"
+        INCLUDE "../../cpu/z80/time.asm"
 
 dict_initial:                                   ; 初期辞書が付く。以後に何も置かない
         ASSERT PATTERN_HIGH < DSTACK_LIMIT

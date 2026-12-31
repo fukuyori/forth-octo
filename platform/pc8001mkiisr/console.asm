@@ -1,5 +1,5 @@
 ; SPDX-License-Identifier: MIT
-; 40桁20行のテキスト画面とキーボード。割り込みと BASIC の ROM は使わない。
+; 40桁20行のテキスト画面とキーボード。割り込み処理と BASIC の ROM は使わない。
 ;
 ; 公開する入口（特に記さない限り BC、DE、HL、IX、IY を保つ。AF は壊す）
 ;   con_init     画面と入力の状態を初期化する。BC、DE、HL を壊す

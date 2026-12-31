@@ -40,6 +40,14 @@ KEY_ROWS        EQU 10          ; ポート $00～$09。押したキーのビッ
 PORT_STATUS     EQU $40
 STATUS_VBLANK   EQU 5           ; 垂直帰線中は1
 
+; 垂直帰線は、エミュレーターの値で 65,080 T（4 MHz）ごと、16.27 ミリ秒。
+FRAME_MSEC      EQU 16
+FRAME_PART      EQU 27          ; 1/100 ミリ秒
+PORT_IRQ_LEVEL  EQU $E4         ; n を書くとレベル0～n-1を許可する。受け付けると0に戻る
+IRQ_LEVELS      EQU 2
+PORT_IRQ_ENABLE EQU $E6         ; bit 2 は USART、1 は垂直帰線、0 は 600 Hz
+IRQ_ENABLE_FRAME EQU $02
+
 PORT_MODE1      EQU $31         ; 画面の方式。書込み専用
 MODE1_TEXT      EQU $11         ; 起動時の $19 から、グラフィックの表示だけを止めた値
 MODE1_GRAPHICS  EQU $1D         ; 320×200、8色、2ページ

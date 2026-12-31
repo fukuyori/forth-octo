@@ -36,4 +36,6 @@ pub const words = [_]Word{
     .{ .name = "GPUT", .xt = "xt_gput", .needs = 3 },
     .{ .name = "GSHOW", .xt = "xt_gshow" },
     .{ .name = "GGET", .xt = "xt_gget", .needs = 2 },
+    .{ .name = "MSEC", .xt = "xt_msec" },
+    .{ .name = "KEYS", .xt = "xt_keys" },
 };

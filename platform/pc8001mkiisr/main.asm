@@ -6,11 +6,10 @@
         ORG RESIDENT_BASE
 
 image_start:
-; モニターの G で実行を始める番地。何度実行しても同じ初期状態から始まる。
-; 割り込みは禁止したままにする。
-cold:
-        di
-        jp forth_cold
+        INCLUDE "interrupt.asm"                 ; 先頭に、G で実行を始める番地 cold がある
+
+; 何度実行しても同じ初期状態から始まる。
+main            EQU forth_cold
 
 boot_message:   DB "FORTH OCTO PC-8001MKIISR", 13, 0
 
@@ -21,6 +20,7 @@ boot_message:   DB "FORTH OCTO PC-8001MKIISR", 13, 0
         INCLUDE "../../cpu/z80/interpreter.asm"
         INCLUDE "graphics.asm"
         INCLUDE "../../cpu/z80/graphics.asm"
+        INCLUDE "../../cpu/z80/time.asm"
 
 ; tools/dict.zig がこの番地に初期辞書を付け、image_end を決める。以後に何も置かない。
 ; スタックと重ならないことは、付けた後に tools/cmt.zig が調べる。

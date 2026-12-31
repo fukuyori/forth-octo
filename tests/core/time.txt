@@ -1,0 +1,34 @@
+# 時間と入力の語の試験。書式は tests/core/definition.txt と同じ。-、<、SPIN、FRAME は試験イメージだけに
+# 置く語。SPIN は空の繰返し、FRAME は垂直帰線の始まりを待つ。
+
+# DO と LOOP がないので、同じ回数の SPIN に置き換える。
+@ API-13
+> : T MSEC 1000 SPIN MSEC SWAP - 0 < . ; T
+= 0
+> .
+=  STACK UNDER FLOW ! 
+
+# 1フレームは 16.27 ミリ秒。端数を捨てると1600、切り上げると1700になる。
+@ MSEC
+> : T 1 FRAME MSEC 100 FRAME MSEC SWAP - . ; T
+= 1627
+> T
+= 1627
+> .
+=  STACK UNDER FLOW ! 
+
+# 描画中も進む。
+@ MSEC-DRAW
+> : T 1 FRAME MSEC 5 GCLR 2 GCLR 5 GCLR 2 GCLR 5 GCLR 2 GCLR 5 GCLR 2 GCLR MSEC SWAP - 20 < . ;
+> GOPEN DROP T GEND
+= 0
+> .
+=  STACK UNDER FLOW ! 
+
+@ KEYS
+> KEYS .
+= 0
+> : T KEYS . ; T
+= 0
+> .
+=  STACK UNDER FLOW ! 
