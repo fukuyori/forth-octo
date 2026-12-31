@@ -8,13 +8,13 @@ Z80版の最小試作には **SjASMPlus 1.24.1** を使う。アセンブル結�
 
 [公式リリース](https://github.com/z00m128/sjasmplus/releases/tag/v1.24.1)には Windows 用の配布物がある。[公式マニュアル](https://z00m128.github.io/sjasmplus/documentation.html)に従い、1回の呼び出しで機械語、シンボル表、リストを生成する。疑似命令による意図しない命令列の展開を避けるため、試作では `--nofakes` を指定する。アセンブラは [BSD-3-Clause](https://github.com/z00m128/sjasmplus/blob/v1.24.1/LICENSE.md) の外部開発ツールとして使用し、Forth Octo に同梱しない。
 
-以下は P3 で作成するファイル名を使った PowerShell の実行例。Forth Octo のルートから実行する。
+ビルドには Zig 0.17.1 も使う。Forth Octo のルートで実行する。`sjasmplus` が PATH にあれば `-Dsjasmplus` は省略できる。
 
 ```powershell
-New-Item -ItemType Directory -Force build | Out-Null
-sjasmplus --nofakes --raw=build/octo.bin --sym=build/octo.sym --lst=build/octo.lst platform/pc8001mkiisr/main.asm
-if ($LASTEXITCODE -ne 0) { throw 'Z80 assembly failed' }
+zig build test install "-Dsjasmplus=$env:LOCALAPPDATA/Programs/sjasmplus-1.24.1/sjasmplus.exe"
 ```
+
+`zig-out/pc8001mkiisr/` に `octo.bin`、`octo.sym`、`octo.lst`、`octo.cmt` ができる。
 
 ## 工程と試験の区分
 
@@ -28,7 +28,7 @@ if ($LASTEXITCODE -ne 0) { throw 'Z80 assembly failed' }
 3. [PC8001emu の CLI](https://github.com/fukuyori/PC8001emu/blob/main/docs/cli.md) からテープを装着する。PC8001emu のルートから以下を実行する。例では PC8001emu と forth-octo を同じ親ディレクトリに置く。別の配置では生成した CMT のパスを指定する。SR には YM2203 対応の Sigma と利用者が用意した機種別 ROM が必要になる。
 
 ```powershell
-sigma pc8001.fs --model 8001mk2sr --mode n80sr --no-disk --tape ../forth-octo/build/octo.cmt
+sigma pc8001.fs --model 8001mk2sr --mode n80sr --no-disk --tape ../forth-octo/zig-out/pc8001mkiisr/octo.cmt
 ```
 
 4. [媒体検証記録](https://github.com/fukuyori/PC8001emu/blob/main/docs/mk2-sr-media-validation.md) は SR の BASIC テープ往復を扱う。機械語の読込・実行については #4370 で N80SR のモニター操作と入口への制御移行を確かめる。初代機の操作例をそのまま流用しない。
@@ -36,7 +36,7 @@ sigma pc8001.fs --model 8001mk2sr --mode n80sr --no-disk --tape ../forth-octo/bu
 
 ## 選定時の状態
 
-PowerShell のコマンド検索で `sigma` を検出した。`sjasmplus`、`pasmo`、`z80asm` は PATH 上に見つからなかった。今回の選定は資料に基づく。#4370 でツールの版、生成物のバイト列、CMT 読込と起動の結果を記録する。
+PowerShell のコマンド検索で `sigma` を検出した。`sjasmplus`、`pasmo`、`z80asm` は PATH 上に見つからなかった。選定は資料に基づく。導入後の結果は #4370 の節に記す。
 
 ## P1b / #4361　エミュレーターと標準クロック
 
@@ -182,3 +182,59 @@ sigma tests/sr-audio-rom.fs
 | 対話応答（1行の実行） | 200 ms、800,000 T | 改行を押してから `2 3 + .` の結果が出るまで。1文字分の100 msに、辞書検索と数値変換の100 msを加える |
 
 更新回数、処理時間の99パーセンタイル、メモリ領域の合格条件は計画書第6節のとおり。2フレームごとに更新すると60秒で約1,843回、毎秒約30.73回になる。更新を2フレームに保つには、処理時間が T（133,333 T）以下であることに加え、切り替えを次の帰線に間に合わせる必要がある。
+
+## P3 / #4370　ビルドと最小起動イメージ
+
+2026-12-31、#4361 と同じエミュレーターと Sigma、SjASMPlus 1.24.1（公式の Windows 用 ZIP、SHA-256 は公式の値と一致）、Zig 0.17.1 で実施した。
+
+### 構成
+
+| ファイル | 役割 |
+|---|---|
+| `platform/pc8001mkiisr/memory.inc` | メモリ配置の定数 |
+| `platform/pc8001mkiisr/main.asm` | 起動イメージ。$C000 が先頭かつ入口。割り込みを禁止し、SP を $E000 に置き、画面を消して `FORTH OCTO PC-8001MKIISR` を表示して止まる |
+| `tools/cmt.zig` | 配置を検査し、生バイナリを CMT に変換する |
+| `build.zig` | アセンブル、変換、公開試験をまとめる |
+| `tests/pc8001mkiisr/boot.boot` | 機種別統合試験の起動スクリプト |
+
+現在のイメージは72バイト、CMT は82バイト。画面には起動時の40桁表示を前提に直接書いている。文字出力の方式は #4371 で決める。
+
+### CMT の形式
+
+N80SR のモニターで、独自のデータ300バイトを `W9000,912B` で保存して調べた。
+
+| レコード | 内容 |
+|---|---|
+| 先頭 | `3A`、読込先の上位、下位、チェックサム |
+| データ | `3A`、バイト数、データ、チェックサム。最大128バイト |
+| 終わり | `3A 00 3A` |
+
+チェックサムは、`3A` の後からチェックサムまでの合計の下位8ビットを0にする値。変換ツールの出力は、同じデータをモニターが保存したものと、読込先が違う先頭レコードを除いて一致した。
+
+### 公開試験（ROM不要）
+
+`zig build test` で行う。
+
+- レコードの構造とチェックサム、シンボル表の読取り、配置違反の拒否を調べる4件に合格した。
+- 変換ツールは、イメージの長さとラベルの一致、$9000–$DFFF への収まり、入口がイメージ内かつ $C000 以降にあることを検査する。
+- アセンブラの `ASSERT` で、イメージの終わりが $DF00 を越えないことを検査する。上端までの7,936バイトは通り、7,937バイトはエラーになった。
+
+### 機種別統合試験（利用者のROMを使用）
+
+Forth Octo のルートで実行する。パスは環境に合わせる。
+
+```powershell
+sigma ../PC8001emu/pc8001.fs --script tests/pc8001mkiisr/boot.boot --headless
+```
+
+`CLEAR 200,&H8FFF`、`MON`、`L`、`GC000` の順に操作し、起動メッセージを画面で検出すれば合格とする。モニターからは $C000 を直接指定して実行する。
+
+| 試験 | 結果 |
+|---|---|
+| 起動 | 2回とも合格 |
+| データを1ビット変えたテープ | モニターが `?` を表示し、起動試験は失敗と判定した |
+| 配置範囲の両端 | $9000 からと $DFFF までの各300バイトを読み込み、内容が一致した |
+| 読込と実行による周囲への影響 | $9000–$DFFF のうち、イメージとスタックに使った部分を除く全バイトが変わらない |
+| 入口とスタック | $C000 以降の入口から実行し、$DFFE への PUSH を読み戻せた |
+
+20 KiB 全体を一度に読み込む試験は行っていない。範囲の両端と、読み込んでいない部分の保持を別々に調べた結果である。割り込みは禁止したまま動かしており、割り込み処理は #4378 で扱う。
