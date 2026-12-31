@@ -5,6 +5,7 @@
         INCLUDE "../../platform/pc8001mkiisr/memory.inc"
 
 PATTERN_LOW     EQU OCTO_BASE
+PATTERN_LOW_END EQU RESIDENT_BASE
 PATTERN_HIGH    EQU image_end
 
         ORG RESIDENT_BASE

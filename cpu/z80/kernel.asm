@@ -139,3 +139,26 @@ code_plus:
         add hl, de
         push hl
         jp next
+
+; * ( a b -- n ) 16ビットで折り返す
+xt_star:        DW code_star
+code_star:
+        pop de
+        pop hl
+        push bc
+        ld b, h
+        ld c, l
+        ld hl, 0
+        ld a, 16
+.bit:
+        add hl, hl
+        sla c
+        rl b
+        jr nc, .next
+        add hl, de
+.next:
+        dec a
+        jr nz, .bit
+        pop bc
+        push hl
+        jp next

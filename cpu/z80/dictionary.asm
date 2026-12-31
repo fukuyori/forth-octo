@@ -4,9 +4,10 @@
 ; 見出しの形（セルは下位バイトが先）
 ;   +0  前の見出しの番地。最初の見出しは0
 ;   +2  xt
-;   +4  情報。下位5ビットは名前の長さ（1～31）、次の2ビットは実行に必要なデータスタックの
-;       個数（0～3）、最上位ビットは即時の属性。個数は対話ループが実行前に調べる
-;   +5  名前の先頭。長さが5以下なら全体、6以上なら先頭の5文字
+;   +4  情報。最上位ビットは即時の属性、次の2ビットは実行に必要なデータスタックの個数
+;       （0～3）で、対話ループが実行前に調べる。下位5ビットは使わず0にする
+;   +5  名前の長さ（1～255）。1行に入る名前はすべて表せる
+;   +6  名前の先頭。長さが5以下なら全体、6以上なら先頭の5文字
 ; 対象機上で作る語は、見出しの直後にコードフィールドを置く。初期辞書の見出しは
 ; tools/dict.zig が同じ形で作る。
 ;
@@ -15,11 +16,15 @@
 ; 変数
 ;   dict_latest  最新の見出しの番地
 ;   dict_here    空き領域の先頭。DICT_BASE から DICT_LIMIT へ伸びる
+;   dict_new     作りかけの見出しの番地
+;
+; 語の追加は dict_create、dict_append、dict_link の順に行う。dict_link までは検索に
+; 現れないので、途中でやめるときは dict_discard で空き領域の先頭を戻すだけでよい。
 
 DICT_XT         EQU 2
 DICT_INFO       EQU 4
-DICT_NAME       EQU 5
-DICT_LENGTH_MASK EQU $1F
+DICT_LENGTH     EQU 5
+DICT_NAME       EQU 6
 DICT_NEEDS_SHIFT EQU 5
 DICT_NEEDS_MASK EQU 3 << DICT_NEEDS_SHIFT
 DICT_IMMEDIATE  EQU $80
@@ -27,6 +32,7 @@ DICT_KEEP       EQU 5           ; 見出しに残す文字数
 
 dict_latest:    DW 0
 dict_here:      DW DICT_BASE
+dict_new:       DW 0
 
 ; 辞書を初期辞書だけの状態にする。HL を壊す。
 dict_reset:
@@ -52,8 +58,8 @@ dict_find:
         inc hl
         inc hl
         inc hl
+        inc hl
         ld a, (hl)
-        and DICT_LENGTH_MASK
         cp c
         jr nz, .next
         cp DICT_KEEP
@@ -85,4 +91,104 @@ dict_find:
         ld h, (hl)
         ld l, a
         jr .entry
-        ASSERT DICT_INFO == 4 && DICT_NAME == DICT_INFO + 1
+        ASSERT DICT_LENGTH == 5 && DICT_NAME == DICT_LENGTH + 1
+
+; DE の番地から A 文字（1～255）の名前の見出しを、空き領域の先頭に作る。xt は見出しの直後。
+; DICT_LIMIT を越えるなら何も書かずに C=1、作れたら C=0 で戻る。BC を保つ。
+dict_create:
+        push bc
+        ld b, a
+        ld c, a                                 ; C＝見出しに残す文字数
+        cp DICT_KEEP
+        jr c, .kept
+        ld c, DICT_KEEP
+.kept:
+        push de
+        ld a, c
+        add a, DICT_NAME
+        ld e, a
+        ld d, 0
+        ld hl, (dict_here)
+        push hl
+        add hl, de
+        ld de, DICT_LIMIT + 1
+        or a
+        sbc hl, de
+        pop hl
+        pop de
+        jr nc, .full
+        ld (dict_new), hl
+        push de
+        ld de, (dict_latest)
+        ld (hl), e
+        inc hl
+        ld (hl), d
+        inc hl
+        push hl
+        ld a, c
+        add a, DICT_NAME - DICT_XT
+        ld e, a
+        ld d, 0
+        add hl, de
+        ex de, hl
+        pop hl
+        ld (hl), e
+        inc hl
+        ld (hl), d
+        inc hl
+        ld (hl), 0
+        inc hl
+        ld (hl), b
+        pop de
+        ld b, c
+.char:
+        inc hl
+        ld a, (de)
+        inc de
+        ld (hl), a
+        djnz .char
+        inc hl
+        ld (dict_here), hl
+        pop bc
+        or a
+        ret
+.full:
+        pop bc
+        scf
+        ret
+
+; HL の値を空き領域に1セル書いて進める。DICT_LIMIT を越えるなら何も書かずに C=1、
+; 書けたら C=0 で戻る。BC を保つ。
+dict_append:
+        ex de, hl
+        ld hl, (dict_here)
+        push bc
+        ld bc, DICT_LIMIT - 1
+        or a
+        sbc hl, bc
+        jr nc, .full
+        add hl, bc
+        pop bc
+        ld (hl), e
+        inc hl
+        ld (hl), d
+        inc hl
+        ld (dict_here), hl
+        or a
+        ret
+.full:
+        pop bc
+        scf
+        ret
+
+; 作った語を検索に現れるようにする。HL を壊す。
+dict_link:
+        ld hl, (dict_new)
+        ld (dict_latest), hl
+        ret
+
+; 作りかけの語を捨てる。HL を壊す。
+dict_discard:
+        ld hl, (dict_new)
+        ld (dict_here), hl
+        ret

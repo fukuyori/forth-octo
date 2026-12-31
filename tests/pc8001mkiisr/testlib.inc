@@ -6,8 +6,8 @@
 ; 読み込む側で定義するもの
 ;   cases、CASE_TOTAL        ケースの並びと個数。並びは名前の代わりの0で終わる
 ;   pass_text、fail_text     最後に表示する文字列
-;   PATTERN_LOW、PATTERN_HIGH  $BFFF まで、DSTACK_LIMIT の手前までの、変わってはならない
-;                            領域の先頭
+;   PATTERN_LOW、PATTERN_LOW_END  $9000～$BFFF のうち、変わってはならない範囲（終わりは含まない）
+;   PATTERN_HIGH             DSTACK_LIMIT の手前までの、変わってはならない領域の先頭
 
 image_start:
 cold:
@@ -152,7 +152,7 @@ mark_bad:
 
 finish:
         ld hl, PATTERN_LOW
-        ld bc, RESIDENT_BASE - PATTERN_LOW
+        ld bc, PATTERN_LOW_END - PATTERN_LOW
         call check_pattern
         call nz, memory_changed
         ld hl, PATTERN_HIGH

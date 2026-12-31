@@ -1,0 +1,21 @@
+# 試験ファイル（tests/core/limits.txt）の実行と照合。Forth Octo のルートで実行する。ROMは利用者が用意する。
+MODEL 8001mk2sr
+MODE n80sr
+NO-DISK
+
+TAPE "zig-out/pc8001mkiisr/test/limits.cmt"
+TIMEOUT 10000
+WAIT "NEC N80SR-BASIC"
+WAIT "Ok"
+SLEEP 500
+TYPE "CLEAR 200,&H8FFF"
+SLEEP 500
+TYPE "MON"
+WAIT "*"
+TYPE "L"
+TIMEOUT 400000
+WAIT-TAPE
+SLEEP 500
+TYPE "GC000"
+TIMEOUT 10000
+WAIT "TEXT TEST PASSED"

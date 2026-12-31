@@ -1,12 +1,14 @@
 ; SPDX-License-Identifier: MIT
 ; 試験ファイル（tests/compat、tests/core）を実行し、出力を照合する試験イメージ。
 ; 対話ループの文字入出力を差し替え、入力を試験データから与えて、出力を1文字ずつ比べる。
-; ケースごとに forth_cold から始める。データは tools/compat.zig が作る。
+; ケースごとに forth_cold から始める。データは tools/compat.zig が作る。build.zig が、試験ファイルの
+; 組ごとに別のイメージ（compat、definition、limits）を作る。
 
         INCLUDE "../../platform/pc8001mkiisr/memory.inc"
 
-PATTERN_LOW     EQU DICT_BASE
-PATTERN_HIGH    EQU dict_initial + 1024         ; 初期辞書の分を空ける
+PATTERN_LOW     EQU DICT_BASE + $800            ; この前後は試験で定義に使う
+PATTERN_LOW_END EQU DICT_LIMIT - $1500
+PATTERN_HIGH    EQU dict_initial + 512         ; 初期辞書の分を空ける
 
         ORG RESIDENT_BASE
 
@@ -21,6 +23,8 @@ cold:
         ld hl, PATTERN_HIGH
         ld bc, DSTACK_LIMIT - PATTERN_HIGH
         call fill_pattern
+        ld hl, (image_start)                    ; 辞書の上限を越えた書込みを調べる
+        ld (first_cell), hl
         ld hl, cases + 2
         ld (case_ptr), hl
 
@@ -49,8 +53,13 @@ next_case:
         jp forth_cold
 
 finish:
+        ld hl, (image_start)
+        ld de, (first_cell)
+        or a
+        sbc hl, de
+        jr nz, .memory
         ld hl, PATTERN_LOW
-        ld bc, RESIDENT_BASE - PATTERN_LOW
+        ld bc, PATTERN_LOW_END - PATTERN_LOW
         call check_pattern
         jr nz, .memory
         ld hl, PATTERN_HIGH
@@ -86,12 +95,12 @@ con_emit:
         ld a, (checking)
         or a
         jr z, .done
-        ld hl, (expect_left)
-        ld a, h
-        or l
+        ld a, (expect_left)
+        or a
+        call z, expect_ok
         jr z, .bad                              ; 期待より長い
-        dec hl
-        ld (expect_left), hl
+        dec a
+        ld (expect_left), a
         ld hl, (expect_ptr)
         pop af
         push af
@@ -107,6 +116,18 @@ con_emit:
         pop hl
         ret
 
+; 期待する出力の後には「  OK」と改行が続く。A に残りの文字数を返し、照合済みなら Z=1。
+expect_ok:
+        ld a, (ok_matched)
+        xor 1
+        ret z
+        ld (ok_matched), a
+        ld hl, line_ok
+        ld (expect_ptr), hl
+        ld a, line_ok_end - line_ok
+        or a
+        ret
+
 ; 前の行の出力が終わったことを調べ、次の行を渡す。ケースの終わりなら結果を数える。
 con_getline:
         push bc
@@ -115,17 +136,32 @@ con_getline:
         ld a, (checking)
         or a
         jr z, .started
-        ld hl, (expect_left)
-        ld a, h
-        or l
-        jr z, .started
-        ld a, 1                                 ; 期待より短い
-        ld (case_bad), a
+        ld a, (ok_matched)
+        dec a
+        call nz, mark_bad                       ; 期待より短い
+        ld a, (expect_left)
+        or a
+        call nz, mark_bad
 .started:
         ld hl, (case_ptr)
         ld a, (hl)
         cp 3
-        jr nz, .case_end
+        jr z, .line
+        cp 8
+        jr nz, .not_preamble
+        inc hl
+        ld (case_ptr), hl
+        ld hl, preamble
+        ld b, LINE_SIZE
+        jr .line
+.not_preamble:
+        cp 4
+        jp c, .case_end
+        inc hl
+        call directive
+        ld (case_ptr), hl
+        jr .started
+.line:
         pop de                                  ; DE＝行の領域
         push de
         push de
@@ -144,17 +180,25 @@ con_getline:
         ldir
 .copied:
         ld c, (hl)
-        inc hl
-        ld b, (hl)
+        ld b, 0
         inc hl
         ld (expect_ptr), hl
-        ld (expect_left), bc
+        push af
+        ld a, c
+        ld (expect_left), a
         add hl, bc
+        ld de, preamble_end
+        or a
+        sbc hl, de
+        jr z, .shared                           ; case_ptr は次のデータを指している
+        add hl, de
         ld (case_ptr), hl
-        ld l, a
-        ld a, 1
+.shared:
+        xor a
+        ld (ok_matched), a
+        inc a
         ld (checking), a
-        ld a, l
+        pop af
         pop hl
         pop de
         pop bc
@@ -178,6 +222,56 @@ con_getline:
         call screen.con_emit
         jp next_case
 
+; 種類 A（4～7）の辞書の操作を行う。HL は種類の次を指し、その操作の次まで進む。
+directive:
+        cp 6
+        jr z, .mark
+        jr nc, .same
+        ld e, (hl)
+        inc hl
+        ld d, (hl)
+        inc hl
+        push hl
+        ld hl, DICT_LIMIT
+        or a
+        sbc hl, de
+        ex de, hl                               ; DE＝空きが n になる空き領域の先頭
+        pop hl
+        cp 5
+        jr z, .left
+        ld (dict_here), de
+        ret
+.left:
+        push hl
+        ld hl, (dict_here)
+        jr .compare
+.mark:
+        ld de, (dict_here)
+        ld (marked_here), de
+        ld de, (dict_latest)
+        ld (marked_latest), de
+        ret
+.same:
+        push hl
+        ld hl, (dict_latest)
+        ld de, (marked_latest)
+        or a
+        sbc hl, de
+        call nz, mark_bad
+        ld hl, (dict_here)
+        ld de, (marked_here)
+.compare:
+        or a
+        sbc hl, de
+        call nz, mark_bad
+        pop hl
+        ret
+
+mark_bad:
+        ld a, 1
+        ld (case_bad), a
+        ret
+
 ; HL の0で終わる文字列を画面に表示し、HL を0の次へ進める。
 show_text:
         ld a, (hl)
@@ -190,13 +284,24 @@ show_text:
 boot_message:   DB "BOOT", 13, 0
 ng_text:        DB "NG ", 0
 memory_text:    DB "NG MEMORY", 13, 0
-pass_text:      DB "COMPAT TEST PASSED", 13, 0
-fail_text:      DB "COMPAT TEST FAILED", 13, 0
+pass_text:      DB "TEXT TEST PASSED", 13, 0
+fail_text:      DB "TEXT TEST FAILED", 13, 0
+
+line_ok:        DB "  OK", 13
+line_ok_end:
+preamble:       DB 3, .input_end - .input
+.input:         DB ": ZP . CR ;"
+.input_end:     DB 0
+preamble_end:
 
 case_ptr:       DW 0
 case_name:      DW 0
 expect_ptr:     DW 0
-expect_left:    DW 0
+expect_left:    DB 0
+ok_matched:     DB 0                            ; 「  OK」の照合に入ったら1
+marked_here:    DW 0
+marked_latest:  DW 0
+first_cell:     DW 0
 passed:         DW 0
 checking:       DB 0
 case_bad:       DB 0

@@ -1,4 +1,4 @@
-# 試験ファイル（tests/compat、tests/core）の実行と照合。Forth Octo のルートで実行する。ROMは利用者が用意する。
+# 試験ファイル（tests/compat、tests/core/interpreter.txt）の実行と照合。Forth Octo のルートで実行する。ROMは利用者が用意する。
 # 対象外のケースは zig-out/pc8001mkiisr/test/compat.txt に記される。
 MODEL 8001mk2sr
 MODE n80sr
@@ -19,4 +19,4 @@ WAIT-TAPE
 SLEEP 500
 TYPE "GC000"
 TIMEOUT 10000
-WAIT "COMPAT TEST PASSED"
+WAIT "TEXT TEST PASSED"

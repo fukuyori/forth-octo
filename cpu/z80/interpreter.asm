@@ -1,5 +1,5 @@
 ; SPDX-License-Identifier: MIT
-; 起動と対話ループ。1行を読み、空白で区切った語を順に実行する。
+; 起動と対話ループ。1行を読み、空白で区切った語を順に実行するか、定義に加える。
 ;
 ; platform で定義するもの
 ;   con_init、con_emit、con_getline  文字入出力。レジスタの約束は console.asm に記す
@@ -7,7 +7,8 @@
 ;
 ; 語の実行中は、データスタックに利用者の値だけを置く。行の読取り位置は変数に持つ。
 
-LINE_SIZE       EQU 160
+LINE_SIZE       EQU 160                         ; 名前の長さを1バイトで表せること
+        ASSERT LINE_SIZE <= 255
 
 ; 画面、辞書、基数、両スタックを初期状態にして対話を始める。
 forth_cold:
@@ -16,11 +17,18 @@ forth_cold:
         call dict_reset
         ld hl, 10
         ld (base), hl
+        xor a
+        ld (compiling), a
         ld hl, boot_message
         call put_text
 
-; 両スタックを空にして、次の行から対話を続ける。
+; 作りかけの定義を捨て、両スタックを空にして、次の行から対話を続ける。
 forth_abort:
+        ld a, (compiling)
+        or a
+        call nz, dict_discard
+        xor a
+        ld (compiling), a
         ld bc, quit_thread
         jp forth_start
 
@@ -46,7 +54,16 @@ next_word:
         inc hl
         ld d, (hl)
         inc hl
-        ld a, (hl)                              ; 必要な個数を調べてから実行する
+        ld c, (hl)
+        ld a, (compiling)
+        or a
+        jr z, .execute
+        bit 7, c
+        jr nz, .execute
+        ex de, hl
+        jr .compile
+.execute:
+        ld a, c                                 ; 必要な個数を調べてから実行する
         and DICT_NEEDS_MASK
         ld c, a
         ld b, 0
@@ -66,7 +83,17 @@ next_word:
         call parse_number
         jr c, undefined
         push hl
-        jr next_word
+        ld a, (compiling)
+        or a
+        jr z, next_word
+        ld hl, xt_lit
+        call dict_append
+        pop hl
+        jr c, dictionary_full
+.compile:                                       ; HL の値を定義に加える
+        call dict_append
+        jr nc, next_word
+        jr dictionary_full
 .line_end:
         ld hl, ok_text
         call put_text
@@ -93,20 +120,17 @@ underflow:
         ld hl, underflow_text
         jr abort_message
 
+dictionary_full:
+        ld hl, full_text
+        jr abort_message
+
 ; 辞書になく、数でもない語。語名を示し、行の残りを捨てる。
 undefined:
         ld a, 13
         call con_emit
-        ld hl, (word_start)
-        ld a, (word_length)
-        ld b, a
-.char:
-        ld a, (hl)
-        inc hl
-        call con_emit
-        djnz .char
+        call put_word
         ld hl, undefined_text
-abort_message:
+abort_message:                                  ; HL の文字列を示して対話に戻る
         call put_text
         ld hl, ok_text
         call put_text
@@ -150,6 +174,18 @@ parse_word:
         or a
         ret
 
+; word_start と word_length の示す語を出力する。AF、B、HL を壊す。
+put_word:
+        ld hl, (word_start)
+        ld a, (word_length)
+        ld b, a
+.char:
+        ld a, (hl)
+        inc hl
+        call con_emit
+        djnz .char
+        ret
+
 ; HL の0で終わる文字列を出力する。AF、HL を壊す。
 put_text:
         ld a, (hl)
@@ -166,10 +202,64 @@ code_cr:
         call con_emit
         jp next
 
+; : 名前 ( -- ) 定義を始める。名前は実行中の行の続きから読む。即時ではないので、定義の中では
+; 組み込まれ、その定義を実行したときに働く。対話ループは、呼出し元の残りを実行し終えてから
+; 行の続きを定義に加える。すでに定義の途中なら、名前がないときと同じエラーにする
+xt_colon:       DW code_colon
+code_colon:
+        push bc
+        ld hl, compile_error_text
+        ld a, (compiling)
+        or a
+        jp nz, abort_message
+        call parse_word
+        ld hl, compile_error_text
+        jp z, abort_message
+        ld (word_start), de
+        ld (word_length), a
+        call dict_find
+        jr z, .new
+        ld hl, warning_text
+        call put_text
+        call put_word
+        ld a, 13
+        call con_emit
+.new:
+        ld de, (word_start)
+        ld a, (word_length)
+        call dict_create
+        jp c, dictionary_full
+        ld a, 1
+        ld (compiling), a
+        ld hl, do_colon
+        call dict_append
+        jp c, dictionary_full
+        pop bc
+        jp next
+
+; ; ( -- ) 即時。定義を終え、検索に現れるようにする。定義の途中でなければ何もしない
+xt_semicolon:   DW code_semicolon
+code_semicolon:
+        ld a, (compiling)
+        or a
+        jp z, next
+        ld hl, xt_exit
+        call dict_append
+        jp c, dictionary_full
+        call dict_link
+        xor a
+        ld (compiling), a
+        jp next
+
 ok_text:        DB "  OK", 13, 0
 undefined_text: DB "  ?", 0
 underflow_text: DB " STACK UNDER FLOW ! ", 0
+warning_text:   DB " WARNING:MULTI DEFINITION ", 0
+compile_error_text:
+        DB "COMPILE MODE ERROR !! ", 0
+full_text:      DB " DICTIONARY FULL ! ", 0
 
+compiling:      DB 0                            ; 定義の途中なら1
 line_next:      DW 0                            ; 次に読む文字の番地
 line_left:      DB 0                            ; 残りの文字数
 word_start:     DW 0

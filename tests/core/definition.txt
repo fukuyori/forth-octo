@@ -1,0 +1,420 @@
+# 語の定義の試験。書式は tests/compat/common.txt と同じで、! の行は tools/compat.zig に記す。
+# Forth Octo の試験で、互換の合格数に含めない。エラーの表示は末尾にも空白が1個ある。
+
+@ SQUARE
+> : SQ DUP * ;
+> 7 SQ .
+= 49
+> 901 7 SQ . CR .
+= 49
+= 901
+> -3 SQ . CR 256 SQ .
+= 9
+= 0
+> .
+=  STACK UNDER FLOW ! 
+
+@ NESTED
+> : ZA DUP + ;
+> : ZB ZA ZA ;
+> : ZC ZB 1 + ZA ;
+> 901 3 ZC . CR .
+= 26
+= 901
+> .
+=  STACK UNDER FLOW ! 
+
+@ DEEP
+> : A0 1 + ; : A1 A0 ; : A2 A1 ; : A3 A2 ; : A4 A3 ; : A5 A4 ; : A6 A5 ; : A7 A6 ; : A8 A7 ; : A9 A8 ;
+> : B0 A9 ; : B1 B0 ; : B2 B1 ; : B3 B2 ; : B4 B3 ; : B5 B4 ; : B6 B5 ; : B7 B6 ; : B8 B7 ; : B9 B8 ;
+> : C0 B9 ; : C1 C0 ; : C2 C1 ; : C3 C2 ; : C4 C3 ; : C5 C4 ; : C6 C5 ; : C7 C6 ; : C8 C7 ; : C9 C8 ;
+> : D0 C9 ; : D1 D0 ; : D2 D1 ; : D3 D2 ; : D4 D3 ; : D5 D4 ; : D6 D5 ; : D7 D6 ; : D8 D7 ; : D9 D8 ;
+> 901 5 D9 . CR .
+= 6
+= 901
+> .
+=  STACK UNDER FLOW ! 
+
+@ MULTI-LINE
+> : ZA
+> 
+>  1 2
+>    
+> +
+> ;
+> ZA .
+= 3
+> .
+=  STACK UNDER FLOW ! 
+
+@ MULTI-DEFINE
+> : ZA 1 ; : ZB ZA ZA + ; ZB .
+= 2
+> ZA . : ZC 5 ; ZC .
+= 15
+
+@ NOT-EXECUTED
+> : ZA 7 . CR ;
+> ZA
+= 7
+=
+> 5
+> : ZB 1 + ;
+> ZB .
+= 6
+> .
+=  STACK UNDER FLOW ! 
+
+@ LITERAL
+> : ZA -1 -32768 32767 65535 0 65536 32768 ;
+> ZA . CR . CR . CR . CR . CR . CR .
+= -32768
+= 0
+= 0
+= -1
+= 32767
+= -32768
+= -1
+> .
+=  STACK UNDER FLOW ! 
+
+@ EMPTY
+> : ZE ;
+> 901 ZE .
+= 901
+> .
+=  STACK UNDER FLOW ! 
+
+@ RETURN
+> : ZR >R 1 + R> ;
+> 901 5 7 ZR . CR . CR .
+= 7
+= 6
+= 901
+> .
+=  STACK UNDER FLOW ! 
+
+@ NAME-1
+> : Z 5 ;
+> Z .
+= 5
+> : - 6 ;
+> - .
+= 6
+> -1 .
+= -1
+
+@ NAME-NUMBER
+> : 5 8 ;
+> 5 . 05 .
+= 85
+
+@ SIXTH
+> : ZABCDE 1 ;
+> : ZA ZABCDE ;
+> : ZABCDF 2 ;
+=  WARNING:MULTI DEFINITION ZABCDF
+=
+> ZABCDE . ZABCDF . ZA .
+= 221
+> : ZABCDEF 3 ;
+> ZABCDE . ZABCDEF .
+= 23
+
+@ BUILTIN
+> : ZA 4 DUP ;
+> : DUP 9 ;
+=  WARNING:MULTI DEFINITION DUP
+=
+> DUP . ZA . .
+= 944
+
+@ SELF
+> : ZA 1 ;
+> : ZA ZA 1 + ;
+=  WARNING:MULTI DEFINITION ZA
+=
+> : ZA ZA 10 * ;
+=  WARNING:MULTI DEFINITION ZA
+=
+> ZA .
+= 20
+
+@ SELF-NEW
+! MARK
+> : ZB ZB ;
+=
+= ZB  ?
+! SAME
+> ZB
+=
+= ZB  ?
+
+@ UNDEFINED
+! MARK
+> : ZA 1 NOWORD 2 ;
+=
+= NOWORD  ?
+! SAME
+> ZA
+=
+= ZA  ?
+> : ZA 3 ;
+> ZA .
+= 3
+
+@ UNDEFINED-LINE
+> : ZB 2 ;
+! MARK
+> 5 : ZA 1
+> 2
+> + NOWORD ;
+=
+= NOWORD  ?
+! SAME
+> .
+=  STACK UNDER FLOW ! 
+> ZA
+=
+= ZA  ?
+> : ZA ZB 1 + ;
+> ZA . ZB .
+= 32
+
+@ WARN-ERROR
+> : ZA 1 ;
+! MARK
+> : ZA NOWORD ;
+=  WARNING:MULTI DEFINITION ZA
+=
+= NOWORD  ?
+! SAME
+> ZA .
+= 1
+
+@ UNDER-IN
+> : ZD DROP ;
+> : ZS + ;
+> ZD
+=  STACK UNDER FLOW ! 
+> ZS
+=  STACK UNDER FLOW ! 
+> 1 2 ZS .
+= 3
+
+@ NO-NAME
+! MARK
+> :
+= COMPILE MODE ERROR !! 
+> :   
+= COMPILE MODE ERROR !! 
+! SAME
+> 5 :
+= COMPILE MODE ERROR !! 
+! SAME
+> .
+=  STACK UNDER FLOW ! 
+> : ZA 1 ; :
+= COMPILE MODE ERROR !! 
+> ZA .
+= 1
+> : ZB 2 ;
+> ZA . ZB .
+= 12
+
+@ SEMICOLON
+! MARK
+> 901 ;
+> ; ; 5 .
+= 5
+! SAME
+> .
+= 901
+> .
+=  STACK UNDER FLOW ! 
+> : ZA 1 ; ;
+> ZA ; .
+= 1
+
+@ SEMICOLON-REST
+> 901 ; 5 .
+= 5
+> .
+= 901
+> .
+=  STACK UNDER FLOW ! 
+
+@ COLON-WORD
+> : ZC : ;
+> ZC ZE 5 ;
+> ZE .
+= 5
+> .
+=  STACK UNDER FLOW ! 
+> ZC ZF ZE 1 + ; ZF .
+= 6
+> ZC ZE 7 ;
+=  WARNING:MULTI DEFINITION ZE
+=
+> ZE . ZF .
+= 76
+
+@ COLON-WORD-NEST
+> : ZC : ;
+> : ZD ZC 8 ;
+> ZD ZE
+> 5 ;
+=
+> ZE . .
+= 58
+> .
+=  STACK UNDER FLOW ! 
+
+@ COLON-WORD-RETURN
+> : ZC 1 >R : 2 R> ;
+> ZC ZE 5 ;
+> . .
+= 12
+> ZE .
+= 5
+> .
+=  STACK UNDER FLOW ! 
+
+@ COLON-WORD-NONAME
+> : ZC : ;
+! MARK
+> ZC
+= COMPILE MODE ERROR !! 
+> ZC  
+= COMPILE MODE ERROR !! 
+! SAME
+> 7 ZC
+= COMPILE MODE ERROR !! 
+> .
+=  STACK UNDER FLOW ! 
+! SAME
+> ZC ZE 5 ;
+> ZE .
+= 5
+
+@ COLON-WORD-ERROR
+> : ZC : DROP ;
+> : ZG : ;
+! MARK
+> ZC ZE 5 ;
+=  STACK UNDER FLOW ! 
+! SAME
+> ZE
+=
+= ZE  ?
+> ZG ZE 1 NOWORD ;
+=
+= NOWORD  ?
+! SAME
+> ZE
+=
+= ZE  ?
+> ZG ZE 1
+> NOWORD
+=
+= NOWORD  ?
+! SAME
+> 1 ZC ZE 5 ;
+> ZE .
+= 5
+> .
+=  STACK UNDER FLOW ! 
+
+@ COLON-TWICE
+> : ZC : : ;
+! MARK
+> ZC ZA ZB 5 ;
+= COMPILE MODE ERROR !! 
+! SAME
+> ZA
+=
+= ZA  ?
+> ZB
+=
+= ZB  ?
+> : ZA 1 ;
+> ZA .
+= 1
+
+@ COLON-IN
+! MARK
+> : ZC 1 : ZD 2 ;
+=
+= ZD  ?
+! SAME
+> ZC
+=
+= ZC  ?
+> ZD
+=
+= ZD  ?
+> : ZB 2 ;
+> ZB .
+= 2
+
+@ PAGE
+! FREE 5140
+> : ZTABC 5 + ; 1 ZTABC .
+= 6
+! FREE 4883
+> : ZSABC 5 + ; 1 ZSABC .
+= 6
+! FREE 4626
+> : ZRABC 5 + ; 1 ZRABC .
+= 6
+! FREE 4369
+> : ZQABC 5 + ; 1 ZQABC .
+= 6
+! FREE 4112
+> : ZPABC 5 + ; 1 ZPABC .
+= 6
+! FREE 3855
+> : ZOABC 5 + ; 1 ZOABC .
+= 6
+! FREE 3598
+> : ZNABC 5 + ; 1 ZNABC .
+= 6
+! FREE 3341
+> : ZMABC 5 + ; 1 ZMABC .
+= 6
+! FREE 3084
+> : ZLABC 5 + ; 1 ZLABC .
+= 6
+! FREE 2827
+> : ZKABC 5 + ; 1 ZKABC .
+= 6
+! FREE 2570
+> : ZJABC 5 + ; 1 ZJABC .
+= 6
+! FREE 2313
+> : ZIABC 5 + ; 1 ZIABC .
+= 6
+! FREE 2056
+> : ZHABC 5 + ; 1 ZHABC .
+= 6
+! FREE 1799
+> : ZGABC 5 + ; 1 ZGABC .
+= 6
+! FREE 1542
+> : ZFABC 5 + ; 1 ZFABC .
+= 6
+! FREE 1285
+> : ZEABC 5 + ; 1 ZEABC .
+= 6
+! FREE 1028
+> : ZDABC 5 + ; 1 ZDABC .
+= 6
+! FREE 771
+> : ZCABC 5 + ; 1 ZCABC .
+= 6
+! FREE 514
+> : ZBABC 5 + ; 1 ZBABC .
+= 6
+! FREE 257
+> : ZAABC 5 + ; 1 ZAABC .
+= 6

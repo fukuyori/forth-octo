@@ -19,6 +19,9 @@ pub const words = [_]Word{
     .{ .name = ">R", .xt = "xt_to_r", .needs = 1 },
     .{ .name = "R>", .xt = "xt_r_from" },
     .{ .name = "+", .xt = "xt_plus", .needs = 2 },
+    .{ .name = "*", .xt = "xt_star", .needs = 2 },
     .{ .name = ".", .xt = "xt_dot", .needs = 1 },
     .{ .name = "CR", .xt = "xt_cr" },
+    .{ .name = ":", .xt = "xt_colon" },
+    .{ .name = ";", .xt = "xt_semicolon", .immediate = true },
 };

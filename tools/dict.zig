@@ -10,7 +10,7 @@ const symbols = @import("symbols.zig");
 const core = @import("words");
 const Word = core.Word;
 
-const length_max = 31;
+const length_max = 160; // 対話の1行
 const name_keep = 5;
 const needs_shift = 5;
 const immediate_flag = 0x80;
@@ -57,7 +57,8 @@ fn build(
         try appendCell(gpa, &out, @intCast(xt), endian);
         const immediate: u8 = if (word.immediate) immediate_flag else 0;
         const needs = @as(u8, word.needs) << needs_shift;
-        try out.append(gpa, immediate | needs | @as(u8, @intCast(word.name.len)));
+        try out.append(gpa, immediate | needs);
+        try out.append(gpa, @intCast(word.name.len));
         try out.appendSlice(gpa, kept(word.name));
         latest = address;
     }
@@ -132,9 +133,9 @@ test "下位バイト先行の見出しを作る" {
     var failed: ?Word = null;
     const bytes = try build(testing.allocator, &sample, test_symbols, .little, &failed);
     defer testing.allocator.free(bytes);
-    try testing.expectEqualSlices(u8, &([_]u8{ 0x08, 0xC2 } ++
-        [_]u8{ 0x00, 0x00, 0x12, 0xC0, 0x01 } ++ "+".* ++
-        [_]u8{ 0x02, 0xC2, 0x34, 0xC1, 0xE6 } ++ "ABCDE".*), bytes);
+    try testing.expectEqualSlices(u8, &([_]u8{ 0x09, 0xC2 } ++
+        [_]u8{ 0x00, 0x00, 0x12, 0xC0, 0x00, 0x01 } ++ "+".* ++
+        [_]u8{ 0x02, 0xC2, 0x34, 0xC1, 0xE0, 0x06 } ++ "ABCDE".*), bytes);
     try testing.expectEqual(null, failed);
 }
 
@@ -142,9 +143,9 @@ test "上位バイト先行の見出しを作る" {
     var failed: ?Word = null;
     const bytes = try build(testing.allocator, &sample, test_symbols, .big, &failed);
     defer testing.allocator.free(bytes);
-    try testing.expectEqualSlices(u8, &([_]u8{ 0xC2, 0x08 } ++
-        [_]u8{ 0x00, 0x00, 0xC0, 0x12, 0x01 } ++ "+".* ++
-        [_]u8{ 0xC2, 0x02, 0xC1, 0x34, 0xE6 } ++ "ABCDE".*), bytes);
+    try testing.expectEqualSlices(u8, &([_]u8{ 0xC2, 0x09 } ++
+        [_]u8{ 0x00, 0x00, 0xC0, 0x12, 0x00, 0x01 } ++ "+".* ++
+        [_]u8{ 0xC2, 0x02, 0xC1, 0x34, 0xE0, 0x06 } ++ "ABCDE".*), bytes);
 }
 
 test "語がなければ最新の見出しは0になる" {
@@ -169,15 +170,15 @@ test "長さ、先頭5文字、大文字と小文字のどれかが違えば別�
         .{ .name = "abcdef", .xt = "xt_a" },
     }, test_symbols, .little, &failed);
     defer testing.allocator.free(bytes);
-    try testing.expectEqual(2 + 5 * 10, bytes.len);
+    try testing.expectEqual(2 + 5 * 11, bytes.len);
 }
 
-test "名前の長さは31文字まで" {
-    const long: [32]u8 = @splat('A');
+test "名前の長さは1行の160文字まで" {
+    const long: [161]u8 = @splat('A');
     var failed: ?Word = null;
-    const bytes = try build(testing.allocator, &.{.{ .name = long[0..31], .xt = "xt_a" }}, test_symbols, .little, &failed);
+    const bytes = try build(testing.allocator, &.{.{ .name = long[0..160], .xt = "xt_a" }}, test_symbols, .little, &failed);
     defer testing.allocator.free(bytes);
-    try testing.expectEqual(31, bytes[6]);
+    try testing.expectEqual(160, bytes[7]);
     try expectFailure(error.NameTooLong, &.{.{ .name = &long, .xt = "xt_a" }});
 }
 

@@ -22,18 +22,19 @@ pub fn build(b: *std.Build) void {
         .cmt = b.addExecutable(.{ .name = "cmt", .root_module = cmt_module }),
     };
 
-    const select = b.addRunArtifact(b.addExecutable(.{ .name = "compat", .root_module = compat_module }));
-    const cases = select.addOutputFileArg("cases.bin");
-    const report = select.addOutputFileArg("compat.txt");
-    for ([_][2][]const u8{
+    const compat_tool = b.addExecutable(.{ .name = "compat", .root_module = compat_module });
+    // 1つのイメージに収まり、並列に試験できるように分ける。
+    const compat_cases = addCases(b, compat_tool, "compat", &.{
         .{ "--available", "tests/compat/common.txt" },
         .{ "--available", "tests/compat/octo.txt" },
         .{ "--all", "tests/core/interpreter.txt" },
-    }) |item| {
-        select.addArg(item[0]);
-        select.addFileArg(b.path(item[1]));
-    }
-    b.getInstallStep().dependOn(&b.addInstallFile(report, "pc8001mkiisr/test/compat.txt").step);
+    });
+    const definition_cases = addCases(b, compat_tool, "definition", &.{
+        .{ "--all", "tests/core/definition.txt" },
+    });
+    const limits_cases = addCases(b, compat_tool, "limits", &.{
+        .{ "--all", "tests/core/limits.txt" },
+    });
 
     const test_step = b.step("test", "ROM不要の公開試験（初期辞書、配置、CMT生成の検査）");
     for ([_]*std.Build.Module{ cmt_module, dict_module, compat_module }) |module| {
@@ -44,8 +45,28 @@ pub fn build(b: *std.Build) void {
         .{ .source = "tests/pc8001mkiisr/kernel.asm", .output = "pc8001mkiisr/test/kernel", .dictionary = false },
         .{ .source = "tests/pc8001mkiisr/dictionary.asm", .output = "pc8001mkiisr/test/dictionary", .dictionary = true },
         .{ .source = "tests/pc8001mkiisr/number.asm", .output = "pc8001mkiisr/test/number", .dictionary = false },
-        .{ .source = "tests/pc8001mkiisr/compat.asm", .output = "pc8001mkiisr/test/compat", .dictionary = true, .data = cases },
+        .{ .source = "tests/pc8001mkiisr/compat.asm", .output = "pc8001mkiisr/test/compat", .dictionary = true, .data = compat_cases },
+        .{ .source = "tests/pc8001mkiisr/compat.asm", .output = "pc8001mkiisr/test/definition", .dictionary = true, .data = definition_cases },
+        .{ .source = "tests/pc8001mkiisr/compat.asm", .output = "pc8001mkiisr/test/limits", .dictionary = true, .data = limits_cases },
     }) |image| test_step.dependOn(addImage(b, tools, image));
+}
+
+/// 試験ファイルを対象機用のデータに変換し、実行と対象外の一覧を `name`.txt に置く。
+fn addCases(
+    b: *std.Build,
+    tool: *std.Build.Step.Compile,
+    name: []const u8,
+    files: []const [2][]const u8,
+) std.Build.LazyPath {
+    const convert = b.addRunArtifact(tool);
+    const cases = convert.addOutputFileArg("cases.bin");
+    const report = convert.addOutputFileArg("report.txt");
+    for (files) |file| {
+        convert.addArg(file[0]);
+        convert.addFileArg(b.path(file[1]));
+    }
+    b.getInstallStep().dependOn(&b.addInstallFile(report, b.fmt("pc8001mkiisr/test/{s}.txt", .{name})).step);
+    return cases;
 }
 
 fn hostModule(b: *std.Build, path: []const u8) *std.Build.Module {

@@ -4,7 +4,8 @@
 
         INCLUDE "../../platform/pc8001mkiisr/memory.inc"
 
-PATTERN_LOW     EQU DICT_BASE + $300            ; この手前までは試験で見出しを書く
+PATTERN_LOW     EQU DICT_BASE + $300            ; この前後は試験で見出しを書く
+PATTERN_LOW_END EQU DICT_LIMIT - $100
 PATTERN_HIGH    EQU dict_initial + 1024          ; 初期辞書の分を空ける
 
         ORG RESIDENT_BASE
@@ -89,8 +90,9 @@ code_add:
         ld a, (de)
         ld b, a
         ld a, (add_flag)
-        or b
         ld (hl), a
+        inc hl
+        ld (hl), b
         inc hl
         ld a, b
         cp DICT_KEEP
@@ -170,13 +172,69 @@ code_state:
         push hl
         jp next
 
+; 辞書へ書く処理の C を、1個の値（0か1）として積む
+push_carry:
+        ld hl, 0
+        rl l
+        push hl
+        jp next
+
+; ( -- 失敗 ) 直後のセルが指す名前の見出しを dict_create で作る
+xt_create:      DW code_create
+code_create:
+        call inline_cell
+        ld a, (hl)
+        inc hl
+        ex de, hl
+        call dict_create
+        jr push_carry
+
+; ( -- 失敗 ) 直後のセルの値を dict_append で書く
+xt_cell:        DW code_cell
+code_cell:
+        call inline_cell
+        call dict_append
+        jr push_carry
+
+xt_link:        DW code_link
+code_link:
+        call dict_link
+        jp next
+
+xt_discard:     DW code_discard
+code_discard:
+        call dict_discard
+        jp next
+
+; ( a b -- a-b )
+xt_difference:  DW code_difference
+code_difference:
+        pop de
+        pop hl
+        or a
+        sbc hl, de
+        push hl
+        jp next
+
+; ( -- n ) 直後のセルが示す番地のセルを読む
+xt_fetch:       DW code_fetch
+code_fetch:
+        call inline_cell
+        ld e, (hl)
+        inc hl
+        ld d, (hl)
+        push de
+        jp next
+
         INCLUDE "../../platform/pc8001mkiisr/console.asm"
         INCLUDE "../../cpu/z80/kernel.asm"
         INCLUDE "../../cpu/z80/dictionary.asm"
         INCLUDE "../../cpu/z80/number.asm"
 
-; 対話ループを含めないので、語の一覧にある CR の代わりを置く
+; 対話ループを含めないので、語の一覧にある語の代わりを置く
 xt_cr:          DW next
+xt_colon:       DW next
+xt_semicolon:   DW next
 
 ; 名前。長さと文字列の並び
 
@@ -188,8 +246,11 @@ s_rot:          DB 3, "ROT"
 s_to_r:         DB 2, ">R"
 s_r_from:       DB 2, "R>"
 s_plus:         DB 1, "+"
+s_star:         DB 1, "*"
 s_dot:          DB 1, "."
 s_cr:           DB 2, "CR"
+s_begin:        DB 1, ":"
+s_end:          DB 1, ";"
 s_lit:          DB 3, "LIT"
 s_exit:         DB 4, "EXIT"
 s_execute:      DB 7, "EXECUTE"
@@ -216,8 +277,13 @@ s_x5:           DB 6, "ZABCXE"
 s_one:          DB 1, "Z"
 s_two:          DB 2, "ZD"
 s_empty:        DB 0
-s_wrap:         DB 36, "DROP"                   ; 長さの下位5ビットだけが DROP と同じ
+; 長さの下位5、6、7ビットだけが DROP と同じ
+s_wrap:         DB 36, "DROP"
         DS 32, 'A'
+s_wrap_64:      DB 68, "DROP"
+        DS 64, 'A'
+s_wrap_128:     DB 132, "DROP"
+        DS 128, 'A'
 s_31:           DB 31
         DS 31, 'Q'
 s_30:           DB 30
@@ -226,6 +292,11 @@ s_30:           DB 30
         TO_PAGE_END 3
 s_split:        DB 4, "DROP"
         ASSERT high s_split != high (s_split + 4)
+
+; fill_pattern が番地 a のセルに書く値
+        MACRO PATTERN_CELL a
+        DW ((high (a)) ^ (low (a))) | (((high (a + 1)) ^ (low (a + 1))) << 8)
+        ENDM
 
 ; スレッド
 
@@ -249,8 +320,11 @@ t_all:
         LOOK s_to_r
         LOOK s_r_from
         LOOK s_plus
+        LOOK s_star
         LOOK s_dot
         LOOK s_cr
+        LOOK s_begin
+        LOOK s_end
         DW xt_end
 
 t_hidden:
@@ -270,6 +344,8 @@ t_none:
         LOOK s_xver
         LOOK s_empty
         LOOK s_wrap
+        LOOK s_wrap_64
+        LOOK s_wrap_128
         DW xt_end
 
 t_letter:
@@ -390,7 +466,7 @@ t_user:
         DW xt_end
 
 t_user_split:
-        DW xt_set_here, DICT_BASE + $1F8
+        DW xt_set_here, DICT_BASE + $1F7
         DW xt_add, s_two, 0, 0
         DW xt_append, do_colon, xt_append, xt_dup, xt_append, xt_plus, xt_append, xt_exit
         DW xt_lit, 901, xt_lit, 21
@@ -399,6 +475,11 @@ t_user_split:
         DW xt_end
 
 t_page:
+        DW xt_set_here, DICT_BASE + $F5
+        DW xt_add, s_e, xt_rot, 0
+        LOOK s_f
+        LOOK s_drop
+        DW xt_undo
         DW xt_set_here, DICT_BASE + $F6
         DW xt_add, s_e, xt_rot, 0
         LOOK s_f
@@ -457,6 +538,34 @@ t_full:
         DW xt_lit, 128, xt_probe, s_drop, xt_probe, s_none
         DW xt_end
 
+t_create:
+        DW xt_create, s_e, xt_out
+        LOOK s_e                                ; dict_link までは見えない
+        DW xt_cell, $1234, xt_out, xt_link
+        LOOK s_f
+        DW xt_fetch, DICT_BASE, xt_fetch, dict_initial, xt_difference, xt_out
+        DW xt_fetch, DICT_BASE + DICT_XT, xt_out
+        DW xt_fetch, DICT_BASE + DICT_INFO, xt_out, xt_fetch, DICT_BASE + DICT_NAME, xt_out, xt_fetch, DICT_BASE + 9, xt_out
+        DW xt_fetch, DICT_BASE + 11, xt_out, xt_undo, xt_state, xt_end
+
+t_discard:
+        DW xt_create, s_one, xt_out, xt_cell, 1, xt_out, xt_discard
+        LOOK s_one
+        DW xt_state, xt_end
+
+; 上限を越える場合を先に行い、何も書かれていないことを調べる
+t_limit:
+        DW xt_set_here, DICT_LIMIT - 10, xt_create, s_e, xt_out, xt_state
+        DW xt_fetch, DICT_LIMIT - 10, xt_out, xt_fetch, DICT_LIMIT - 2, xt_out
+        DW xt_set_here, DICT_LIMIT - 1, xt_cell, $5555, xt_out, xt_state
+        DW xt_set_here, DICT_LIMIT, xt_cell, $5555, xt_out, xt_state
+        DW xt_fetch, DICT_LIMIT - 2, xt_out
+        DW xt_set_here, DICT_LIMIT - 11, xt_create, s_e, xt_out, xt_state, xt_discard
+        DW xt_set_here, DICT_LIMIT - 6, xt_create, s_one, xt_out
+        DW xt_set_here, DICT_LIMIT - 7, xt_create, s_one, xt_out
+        DW xt_set_here, DICT_LIMIT - 2, xt_cell, $1234, xt_out, xt_state
+        DW xt_fetch, DICT_LIMIT - 2, xt_out, xt_set_here, DICT_BASE, xt_end
+
 t_last:
         LOOK s_drop
         LOOK s_dup
@@ -466,8 +575,11 @@ t_last:
         LOOK s_to_r
         LOOK s_r_from
         LOOK s_plus
+        LOOK s_star
         LOOK s_dot
         LOOK s_cr
+        LOOK s_begin
+        LOOK s_end
         DW xt_state
         DW xt_end
 
@@ -479,9 +591,9 @@ cases:
         DW DICT_BASE, 0
         DB "ALL", 0
         DW t_all
-        DB 10
+        DB 13
         DW xt_drop, xt_dup, xt_swap, xt_over, xt_rot, xt_to_r, xt_r_from, xt_plus
-        DW xt_dot, xt_cr
+        DW xt_star, xt_dot, xt_cr, xt_colon, xt_semicolon
         DB 0
         DB "HIDDEN", 0
         DW t_hidden
@@ -490,8 +602,8 @@ cases:
         DB 0
         DB "NONE", 0
         DW t_none
-        DB 8
-        DW 0, 0, 0, 0, 0, 0, 0, 0
+        DB 10
+        DW 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
         DB 0
         DB "LETTER", 0
         DW t_letter
@@ -582,7 +694,8 @@ cases:
         DW 42, 901
         DB "PAGE", 0
         DW t_page
-        DB 20
+        DB 22
+        DW xt_rot, xt_drop
         DW xt_rot, xt_drop, xt_rot, xt_drop, xt_rot, xt_drop, xt_rot, xt_drop
         DW xt_rot, xt_drop, xt_rot, xt_drop, xt_rot, xt_drop, xt_rot, xt_drop
         DW xt_rot, xt_drop, xt_rot, xt_drop
@@ -591,15 +704,39 @@ cases:
         DW t_full
         DB 0
         DB FULL_STACK
+        DB "CREATE", 0
+        DW t_create
+        DB 10
+        DW 0, 0, 0, DICT_BASE + 11
+        DW 0, DICT_BASE + 11, $0600, $415A, $4443, $1234
+        DB 2
+        DW DICT_BASE, 0
+        DB "DISCARD", 0
+        DW t_discard
+        DB 3
+        DW 0, 0, 0
+        DB 2
+        DW DICT_BASE, 0
+        DB "LIMIT", 0
+        DW t_limit
+        DB 11
+        DW 1
+        PATTERN_CELL DICT_LIMIT - 10
+        PATTERN_CELL DICT_LIMIT - 2
+        DW 1, 1
+        PATTERN_CELL DICT_LIMIT - 2
+        DW 0, 1, 0, 0, $1234
+        DB 10
+        DW DICT_LIMIT, 0, DICT_LIMIT, 0, DICT_LIMIT, 0, DICT_LIMIT - 1, 0, DICT_LIMIT - 10, 0
         DB "LAST", 0
         DW t_last
-        DB 10
+        DB 13
         DW xt_drop, xt_dup, xt_swap, xt_over, xt_rot, xt_to_r, xt_r_from, xt_plus
-        DW xt_dot, xt_cr
+        DW xt_star, xt_dot, xt_cr, xt_colon, xt_semicolon
         DB 2
         DW DICT_BASE, 0
         DB 0
-CASE_TOTAL      EQU 24
+CASE_TOTAL      EQU 27
 
 pass_text:      DB "DICTIONARY TEST PASSED", 13, 0
 fail_text:      DB "DICTIONARY TEST FAILED", 13, 0

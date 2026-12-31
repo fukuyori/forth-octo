@@ -29,3 +29,11 @@ TYPE "."
 WAIT ". STACK UNDER FLOW !   OK"
 TYPE "-32768 . cr 65535 ."
 WAIT "-1  OK"
+
+# 語の定義。二乗語を呼び、余分な値が残らないことも調べる。
+TYPE ": sq dup * ;"
+WAIT ": SQ DUP * ;  OK"
+TYPE "7 sq ."
+WAIT "7 SQ .49  OK"
+TYPE "1 drop ."
+WAIT "1 DROP . STACK UNDER FLOW !   OK"
