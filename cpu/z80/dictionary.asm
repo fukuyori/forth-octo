@@ -4,8 +4,8 @@
 ; 見出しの形（セルは下位バイトが先）
 ;   +0  前の見出しの番地。最初の見出しは0
 ;   +2  xt
-;   +4  情報。最上位ビットは即時の属性、次の2ビットは実行に必要なデータスタックの個数
-;       （0～3）で、対話ループが実行前に調べる。下位5ビットは使わず0にする
+;   +4  情報。最上位ビットは即時の属性、次の3ビットは実行に必要なデータスタックの個数
+;       （0～7）で、対話ループが実行前に調べる。下位4ビットは使わず0にする
 ;   +5  名前の長さ（1～255）。1行に入る名前はすべて表せる
 ;   +6  名前の先頭。長さが5以下なら全体、6以上なら先頭の5文字
 ; 対象機上で作る語は、見出しの直後にコードフィールドを置く。初期辞書の見出しは
@@ -25,8 +25,8 @@ DICT_XT         EQU 2
 DICT_INFO       EQU 4
 DICT_LENGTH     EQU 5
 DICT_NAME       EQU 6
-DICT_NEEDS_SHIFT EQU 5
-DICT_NEEDS_MASK EQU 3 << DICT_NEEDS_SHIFT
+DICT_NEEDS_SHIFT EQU 4
+DICT_NEEDS_MASK EQU 7 << DICT_NEEDS_SHIFT
 DICT_IMMEDIATE  EQU $80
 DICT_KEEP       EQU 5           ; 見出しに残す文字数
 
@@ -179,6 +179,25 @@ dict_append:
 .full:
         pop bc
         scf
+        ret
+
+; 空き領域を BC バイト取って HL に先頭を返す。DICT_LIMIT を越えるなら何もせずに C=1、
+; 取れたら C=0 で戻る。BC、DE を保つ。
+dict_allot:
+        push de
+        ld de, (dict_here)
+        ld hl, DICT_LIMIT
+        or a
+        sbc hl, de
+        sbc hl, bc
+        ex de, hl
+        pop de
+        ret c
+        push hl
+        add hl, bc
+        ld (dict_here), hl
+        pop hl
+        or a
         ret
 
 ; 作った語を検索に現れるようにする。HL を壊す。

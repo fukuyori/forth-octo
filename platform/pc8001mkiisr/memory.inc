@@ -39,3 +39,20 @@ TEXT_STEP       EQU TEXT_CELLS / TEXT_COLS ; 40桁表示では1文字おきに�
 KEY_ROWS        EQU 10          ; ポート $00～$09。押したキーのビットが0になる
 PORT_STATUS     EQU $40
 STATUS_VBLANK   EQU 5           ; 垂直帰線中は1
+
+PORT_MODE1      EQU $31         ; 画面の方式。書込み専用
+MODE1_TEXT      EQU $11         ; 起動時の $19 から、グラフィックの表示だけを止めた値
+MODE1_GRAPHICS  EQU $1D         ; 320×200、8色、2ページ
+PORT_MODE2      EQU $33
+MODE2_ALU       EQU $40         ; 1ならプレーンの選択が $5C～$5E に従わない
+MODE2_GRAPH_FRONT EQU $08       ; 1ならグラフィックが文字の手前
+MODE2_PAGE1_FRONT EQU $04
+PORT_HIDE       EQU $53         ; 1にしたものを隠す。bit 0 は文字
+HIDE_PAGE0      EQU $02
+HIDE_PAGE1      EQU $04
+PORT_PALETTE    EQU $54         ; $5B まで。色番号ごとの表示色
+PORT_PLANE      EQU $5C         ; $5E まで。青、赤、緑のプレーンを窓に出す
+PORT_MAIN_RAM   EQU $5F         ; 窓を主RAMに戻す
+
+PAGE0           EQU $8000       ; プレーンを選んでいるときのページの先頭
+PAGE1           EQU $A000

@@ -51,6 +51,12 @@ code_exit:
         inc ix
         jp next
 
+; 本体の番地を積む。データを持つ語のコードフィールドに置く。( -- 番地 )
+do_body:
+        inc de
+        push de
+        jp next
+
 ; 直後のセルの値を積む。( -- n )
 xt_lit:         DW code_lit
 code_lit:

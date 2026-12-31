@@ -2,13 +2,13 @@
 ; 試験ファイル（tests/compat、tests/core）を実行し、出力を照合する試験イメージ。
 ; 対話ループの文字入出力を差し替え、入力を試験データから与えて、出力を1文字ずつ比べる。
 ; ケースごとに forth_cold から始める。データは tools/compat.zig が作る。build.zig が、試験ファイルの
-; 組ごとに別のイメージ（compat、definition、limits）を作る。
+; 組ごとに別のイメージ（compat、definition、limits、graphics、shape）を作る。
 
         INCLUDE "../../platform/pc8001mkiisr/memory.inc"
 
 PATTERN_LOW     EQU DICT_BASE + $800            ; この前後は試験で定義に使う
 PATTERN_LOW_END EQU DICT_LIMIT - $1500
-PATTERN_HIGH    EQU dict_initial + 512         ; 初期辞書の分を空ける
+PATTERN_HIGH    EQU dict_initial + 320         ; 初期辞書の分を空ける
 
         ORG RESIDENT_BASE
 
@@ -142,7 +142,15 @@ con_getline:
         ld a, (expect_left)
         or a
         call nz, mark_bad
+        IFDEF GRAPHICS
+        jr .continue
 .started:
+        call add_helpers
+.continue:
+        ELSE
+.started:
+.continue:
+        ENDIF
         ld hl, (case_ptr)
         ld a, (hl)
         cp 3
@@ -160,7 +168,7 @@ con_getline:
         inc hl
         call directive
         ld (case_ptr), hl
-        jr .started
+        jr .continue
 .line:
         pop de                                  ; DE＝行の領域
         push de
@@ -314,6 +322,13 @@ case_bad:       DB 0
         INCLUDE "../../cpu/z80/dictionary.asm"
         INCLUDE "../../cpu/z80/number.asm"
         INCLUDE "../../cpu/z80/interpreter.asm"
+        IFDEF GRAPHICS
+        INCLUDE "../../platform/pc8001mkiisr/graphics.asm"
+        INCLUDE "../../cpu/z80/graphics.asm"
+        INCLUDE "helpers.asm"
+        ELSE
+        INCLUDE "stub.asm"
+        ENDIF
 
 cases:
         INCBIN "cases.bin"

@@ -3,6 +3,7 @@
 ;
 ; platform で定義するもの
 ;   con_init、con_emit、con_getline  文字入出力。レジスタの約束は console.asm に記す
+;   io_reset                         描画や発音を止め、文字の画面に戻す。何度呼んでもよい
 ;   boot_message                     起動時に表示する、0で終わる文字列
 ;
 ; 語の実行中は、データスタックに利用者の値だけを置く。行の読取り位置は変数に持つ。
@@ -22,8 +23,9 @@ forth_cold:
         ld hl, boot_message
         call put_text
 
-; 作りかけの定義を捨て、両スタックを空にして、次の行から対話を続ける。
+; 作りかけの定義を捨て、文字の画面に戻し、両スタックを空にして、次の行から対話を続ける。
 forth_abort:
+        call io_reset
         ld a, (compiling)
         or a
         call nz, dict_discard
@@ -208,6 +210,15 @@ code_cr:
 xt_colon:       DW code_colon
 code_colon:
         push bc
+        call begin_definition
+        ld hl, do_colon
+        call define_cell
+        pop bc
+        jp next
+
+; 行の続きから名前を読み、見出しを作って定義の途中にする。同じ名前の語があれば警告する。
+; 作れなければエラーを示して対話に戻る。
+begin_definition:
         ld hl, compile_error_text
         ld a, (compiling)
         or a
@@ -231,11 +242,20 @@ code_colon:
         jp c, dictionary_full
         ld a, 1
         ld (compiling), a
-        ld hl, do_colon
+        ret
+
+; HL の値を定義に加える。入らなければエラーを示して対話に戻る。
+define_cell:
         call dict_append
-        jp c, dictionary_full
-        pop bc
-        jp next
+        ret nc
+        jp dictionary_full
+
+; 定義を終え、検索に現れるようにする。
+end_definition:
+        call dict_link
+        xor a
+        ld (compiling), a
+        ret
 
 ; ; ( -- ) 即時。定義を終え、検索に現れるようにする。定義の途中でなければ何もしない
 xt_semicolon:   DW code_semicolon
@@ -244,11 +264,8 @@ code_semicolon:
         or a
         jp z, next
         ld hl, xt_exit
-        call dict_append
-        jp c, dictionary_full
-        call dict_link
-        xor a
-        ld (compiling), a
+        call define_cell
+        call end_definition
         jp next
 
 ok_text:        DB "  OK", 13, 0

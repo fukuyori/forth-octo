@@ -6,7 +6,7 @@ pub const Word = struct {
     name: []const u8,
     xt: []const u8,
     /// 実行に必要なデータスタックの個数。対話ループがスタックの不足を調べるのに使う
-    needs: u2 = 0,
+    needs: u3 = 0,
     immediate: bool = false,
 };
 
@@ -24,4 +24,16 @@ pub const words = [_]Word{
     .{ .name = "CR", .xt = "xt_cr" },
     .{ .name = ":", .xt = "xt_colon" },
     .{ .name = ";", .xt = "xt_semicolon", .immediate = true },
+    // docs/graphics-sound-api.ja.md の語
+    .{ .name = "CAP", .xt = "xt_cap", .needs = 1 },
+    .{ .name = "GOPEN", .xt = "xt_gopen" },
+    .{ .name = "GEND", .xt = "xt_gend" },
+    .{ .name = "GCLR", .xt = "xt_gclr", .needs = 1 },
+    .{ .name = "GDOT", .xt = "xt_gdot", .needs = 3 },
+    .{ .name = "GLINE", .xt = "xt_gline", .needs = 5 },
+    .{ .name = "GBOX", .xt = "xt_gbox", .needs = 5 },
+    .{ .name = "SHAPE", .xt = "xt_shape", .needs = 3 },
+    .{ .name = "GPUT", .xt = "xt_gput", .needs = 3 },
+    .{ .name = "GSHOW", .xt = "xt_gshow" },
+    .{ .name = "GGET", .xt = "xt_gget", .needs = 2 },
 };

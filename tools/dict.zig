@@ -12,7 +12,7 @@ const Word = core.Word;
 
 const length_max = 160; // 対話の1行
 const name_keep = 5;
-const needs_shift = 5;
+const needs_shift = 4;
 const immediate_flag = 0x80;
 
 const DictError = error{ InvalidName, NameTooLong, DuplicateName, MissingSymbol, XtOutsideImage, AddressOverflow };
@@ -126,7 +126,7 @@ fn expectFailure(expected: DictError, words: []const Word) !void {
 
 const sample = [_]Word{
     .{ .name = "+", .xt = "xt_a" },
-    .{ .name = "ABCDEF", .xt = "xt_b", .needs = 3, .immediate = true },
+    .{ .name = "ABCDEF", .xt = "xt_b", .needs = 6, .immediate = true },
 };
 
 test "下位バイト先行の見出しを作る" {

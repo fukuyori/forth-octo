@@ -36,6 +36,13 @@ pub fn build(b: *std.Build) void {
         .{ "--all", "tests/core/limits.txt" },
     });
 
+    const graphics_cases = addCases(b, compat_tool, "graphics", &.{
+        .{ "--all", "tests/core/graphics.txt" },
+    });
+    const shape_cases = addCases(b, compat_tool, "shape", &.{
+        .{ "--all", "tests/core/shape.txt" },
+    });
+
     const test_step = b.step("test", "ROM不要の公開試験（初期辞書、配置、CMT生成の検査）");
     for ([_]*std.Build.Module{ cmt_module, dict_module, compat_module }) |module| {
         test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = module })).step);
@@ -48,6 +55,8 @@ pub fn build(b: *std.Build) void {
         .{ .source = "tests/pc8001mkiisr/compat.asm", .output = "pc8001mkiisr/test/compat", .dictionary = true, .data = compat_cases },
         .{ .source = "tests/pc8001mkiisr/compat.asm", .output = "pc8001mkiisr/test/definition", .dictionary = true, .data = definition_cases },
         .{ .source = "tests/pc8001mkiisr/compat.asm", .output = "pc8001mkiisr/test/limits", .dictionary = true, .data = limits_cases },
+        .{ .source = "tests/pc8001mkiisr/graphics.asm", .output = "pc8001mkiisr/test/graphics", .dictionary = true, .data = graphics_cases },
+        .{ .source = "tests/pc8001mkiisr/graphics.asm", .output = "pc8001mkiisr/test/shape", .dictionary = true, .data = shape_cases },
     }) |image| test_step.dependOn(addImage(b, tools, image));
 }
 
@@ -95,11 +104,16 @@ fn addImage(b: *std.Build, tools: Tools, image: Image) *std.Build.Step {
     for ([_][]const u8{
         "platform/pc8001mkiisr/memory.inc",
         "platform/pc8001mkiisr/console.asm",
+        "platform/pc8001mkiisr/graphics.asm",
         "cpu/z80/kernel.asm",
         "cpu/z80/dictionary.asm",
         "cpu/z80/number.asm",
         "cpu/z80/interpreter.asm",
+        "cpu/z80/graphics.asm",
+        "tests/pc8001mkiisr/compat.asm",
+        "tests/pc8001mkiisr/helpers.asm",
         "tests/pc8001mkiisr/pattern.inc",
+        "tests/pc8001mkiisr/stub.asm",
         "tests/pc8001mkiisr/testlib.inc",
     }) |path| assemble.addFileInput(b.path(path));
 
