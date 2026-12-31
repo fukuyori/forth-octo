@@ -35,6 +35,7 @@ next:
         ld a, (bc)
         ld h, a
         inc bc
+run_xt:                                         ; HL の xt を実行する
         ld e, (hl)
         inc hl
         ld d, (hl)
@@ -61,6 +62,12 @@ code_lit:
         inc bc
         push hl
         jp next
+
+; ( xt -- ) 最上段の xt を実行する。利用者には見せない
+xt_execute:     DW code_execute
+code_execute:
+        pop hl
+        jp run_xt
 
 ; DROP ( a -- )
 xt_drop:        DW code_drop

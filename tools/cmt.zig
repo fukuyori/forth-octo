@@ -2,42 +2,31 @@
 //! 生バイナリを、PC-8001 系モニターの L で読める CMT に変換する。
 //! 使い方: cmt 入力.bin シンボル表.sym 出力.cmt
 const std = @import("std");
+const symbols = @import("symbols.zig");
 
 const octo_base = 0x9000;
 const resident_base = 0xC000;
 const octo_limit = 0xE000;
 const record_size = 128;
 
-const Layout = struct { start: u32, end: u32, entry: u32 };
+const Layout = struct { start: u32, end: u32, entry: u32, limit: u32 };
 
-const LayoutError = error{ MissingSymbol, LengthMismatch, OutsideOctoArea, EntryOutsideImage, EntryNotResident };
+const LayoutError = error{ MissingSymbol, LengthMismatch, OutsideOctoArea, StackOverlap, EntryOutsideImage, EntryNotResident };
 
-/// SjASMPlus の --sym が出す `名前: EQU 0x0000C000` の行から値を取る。
-fn symbol(text: []const u8, name: []const u8) LayoutError!u32 {
-    var lines = std.mem.tokenizeAny(u8, text, "\r\n");
-    while (lines.next()) |line| {
-        var fields = std.mem.tokenizeAny(u8, line, ": \t");
-        const label = fields.next() orelse continue;
-        if (!std.mem.eql(u8, label, name)) continue;
-        const equ = fields.next() orelse continue;
-        if (!std.ascii.eqlIgnoreCase(equ, "EQU")) continue;
-        const value = fields.next() orelse continue;
-        return std.fmt.parseInt(u32, value, 0) catch continue;
-    }
-    return error.MissingSymbol;
-}
-
-fn readLayout(symbols: []const u8) LayoutError!Layout {
+/// limit はスタックの下端で、イメージはそこまでに収める。
+fn readLayout(symbol_text: []const u8) LayoutError!Layout {
     return .{
-        .start = try symbol(symbols, "image_start"),
-        .end = try symbol(symbols, "image_end"),
-        .entry = try symbol(symbols, "cold"),
+        .start = try symbols.find(symbol_text, "image_start"),
+        .end = try symbols.find(symbol_text, "image_end"),
+        .entry = try symbols.find(symbol_text, "cold"),
+        .limit = try symbols.find(symbol_text, "DSTACK_LIMIT"),
     };
 }
 
 fn checkLayout(layout: Layout, length: usize) LayoutError!void {
     if (layout.end <= layout.start or layout.end - layout.start != length) return error.LengthMismatch;
     if (layout.start < octo_base or layout.end > octo_limit) return error.OutsideOctoArea;
+    if (layout.end > layout.limit) return error.StackOverlap;
     if (layout.entry < layout.start or layout.entry >= layout.end) return error.EntryOutsideImage;
     if (layout.entry < resident_base) return error.EntryNotResident;
 }
@@ -80,8 +69,8 @@ pub fn main(init: std.process.Init) !void {
     }
     const cwd = std.Io.Dir.cwd();
     const binary = try cwd.readFileAlloc(io, args[1], arena, .limited(0x10000));
-    const symbols = try cwd.readFileAlloc(io, args[2], arena, .limited(1 << 20));
-    const layout = try readLayout(symbols);
+    const symbol_text = try cwd.readFileAlloc(io, args[2], arena, .limited(1 << 20));
+    const layout = try readLayout(symbol_text);
     try checkLayout(layout, binary.len);
     try cwd.writeFile(io, .{ .sub_path = args[3], .data = try encode(arena, @intCast(layout.start), binary) });
 }
@@ -109,18 +98,20 @@ test "各レコードの合計は0になる" {
 }
 
 test "シンボル表から配置を読む" {
-    const text = "image_start: EQU 0x0000C000\r\ncold: EQU 0x0000C000\r\ncold.halted: EQU 0x0000C010\r\nimage_end: EQU 0x0000C040\r\n";
+    const text = "image_start: EQU 0x0000C000\r\ncold: EQU 0x0000C000\r\ncold.halted: EQU 0x0000C010\r\nimage_end: EQU 0x0000C040\r\nDSTACK_LIMIT: EQU 0x0000DDC0\r\n";
     const layout = try readLayout(text);
-    try testing.expectEqual(Layout{ .start = 0xC000, .end = 0xC040, .entry = 0xC000 }, layout);
+    try testing.expectEqual(Layout{ .start = 0xC000, .end = 0xC040, .entry = 0xC000, .limit = 0xDDC0 }, layout);
     try testing.expectError(error.MissingSymbol, readLayout("cold: EQU 0x0000C000\n"));
 }
 
 test "配置の誤りを拒否する" {
-    try checkLayout(.{ .start = 0x9000, .end = 0xE000, .entry = 0xDFFF }, 0x5000);
-    try testing.expectError(error.LengthMismatch, checkLayout(.{ .start = 0xC000, .end = 0xC010, .entry = 0xC000 }, 15));
-    try testing.expectError(error.LengthMismatch, checkLayout(.{ .start = 0xC000, .end = 0xC000, .entry = 0xC000 }, 0));
-    try testing.expectError(error.OutsideOctoArea, checkLayout(.{ .start = 0x8FFF, .end = 0xC001, .entry = 0xC000 }, 0x3002));
-    try testing.expectError(error.OutsideOctoArea, checkLayout(.{ .start = 0xC000, .end = 0xE001, .entry = 0xC000 }, 0x2001));
-    try testing.expectError(error.EntryOutsideImage, checkLayout(.{ .start = 0xC000, .end = 0xC010, .entry = 0xC010 }, 16));
-    try testing.expectError(error.EntryNotResident, checkLayout(.{ .start = 0x9000, .end = 0xC010, .entry = 0xBFFF }, 0x3010));
+    try checkLayout(.{ .start = 0x9000, .end = 0xE000, .entry = 0xDFFF, .limit = 0xE000 }, 0x5000);
+    try testing.expectError(error.LengthMismatch, checkLayout(.{ .start = 0xC000, .end = 0xC010, .entry = 0xC000, .limit = 0xE000 }, 15));
+    try testing.expectError(error.LengthMismatch, checkLayout(.{ .start = 0xC000, .end = 0xC000, .entry = 0xC000, .limit = 0xE000 }, 0));
+    try testing.expectError(error.OutsideOctoArea, checkLayout(.{ .start = 0x8FFF, .end = 0xC001, .entry = 0xC000, .limit = 0xE000 }, 0x3002));
+    try testing.expectError(error.OutsideOctoArea, checkLayout(.{ .start = 0xC000, .end = 0xE001, .entry = 0xC000, .limit = 0xE000 }, 0x2001));
+    try testing.expectError(error.EntryOutsideImage, checkLayout(.{ .start = 0xC000, .end = 0xC010, .entry = 0xC010, .limit = 0xE000 }, 16));
+    try testing.expectError(error.EntryNotResident, checkLayout(.{ .start = 0x9000, .end = 0xC010, .entry = 0xBFFF, .limit = 0xE000 }, 0x3010));
+    try checkLayout(.{ .start = 0xC000, .end = 0xC010, .entry = 0xC000, .limit = 0xC010 }, 16);
+    try testing.expectError(error.StackOverlap, checkLayout(.{ .start = 0xC000, .end = 0xC010, .entry = 0xC000, .limit = 0xC00F }, 16));
 }

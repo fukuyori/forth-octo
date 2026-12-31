@@ -1,0 +1,601 @@
+; SPDX-License-Identifier: MIT
+; 初期辞書、辞書検索、検索した語の実行の試験イメージ。製品のイメージには含めない。
+; 初期辞書は製品と同じ語の一覧から tools/dict.zig が付ける。
+
+        INCLUDE "../../platform/pc8001mkiisr/memory.inc"
+
+PATTERN_LOW     EQU DICT_BASE + $300            ; この手前までは試験で見出しを書く
+PATTERN_HIGH    EQU dict_latest + 1024          ; 初期辞書の分を空ける
+
+        ORG RESIDENT_BASE
+
+        INCLUDE "testlib.inc"
+
+; BC の指すセルを HL に読み、BC を進める。
+inline_cell:
+        ld a, (bc)
+        ld l, a
+        inc bc
+        ld a, (bc)
+        ld h, a
+        inc bc
+        ret
+
+; HL の「長さ、文字列」を検索する。結果は dict_find と同じ。DE が変われば失敗とする。
+find_counted:
+        ld a, (hl)
+        inc hl
+        ex de, hl
+        ld (find_name), de
+        call dict_find
+        push af
+        push hl
+        ld hl, (find_name)
+        or a
+        sbc hl, de
+        ld hl, bad_count
+        jr z, .kept
+        inc (hl)
+.kept:
+        pop hl
+        pop af
+        ret
+
+; ( -- xt ) 直後のセルが指す名前を検索する。なければ0を積む
+xt_lookup:      DW code_lookup
+code_lookup:
+        call inline_cell
+        call find_counted
+        jr z, .push                             ; このとき HL も0であること
+        inc hl
+        inc hl
+        ld a, (hl)
+        inc hl
+        ld h, (hl)
+        ld l, a
+.push:
+        push hl
+        jp next
+
+; ( -- ) 検索だけを行う。スタックが満杯でも使える
+xt_probe:       DW code_probe
+code_probe:
+        call inline_cell
+        call find_counted
+        jp next
+
+; ( -- ) 直後の3セル「名前、xt、情報に加える属性」から見出しを作り、辞書に追加する。
+; xt が0なら、見出しの直後を xt とする
+xt_add:         DW code_add
+code_add:
+        call inline_cell
+        ld (add_name), hl
+        call inline_cell
+        ld (add_xt), hl
+        call inline_cell
+        ld (add_flag), hl
+        push bc
+        ld hl, (dict_here)
+        push hl
+        ld de, (dict_latest)
+        ld (hl), e
+        inc hl
+        ld (hl), d
+        inc hl
+        push hl
+        inc hl
+        inc hl
+        ld de, (add_name)
+        ld a, (de)
+        ld b, a
+        ld a, (add_flag)
+        or b
+        ld (hl), a
+        inc hl
+        ld a, b
+        cp DICT_KEEP
+        jr c, .char
+        ld b, DICT_KEEP
+.char:
+        inc de
+        ld a, (de)
+        ld (hl), a
+        inc hl
+        djnz .char
+        ld (dict_here), hl
+        ex de, hl                               ; DE＝見出しの直後
+        ld hl, (add_xt)
+        ld a, h
+        or l
+        jr z, .follow
+        ex de, hl
+.follow:
+        pop hl
+        ld (hl), e
+        inc hl
+        ld (hl), d
+        pop hl
+        ld (dict_latest), hl
+        pop bc
+        jp next
+
+; ( -- ) 最新の見出しと、その後のデータを取り除く
+xt_undo:        DW code_undo
+code_undo:
+        ld hl, (dict_latest)
+        ld (dict_here), hl
+        ld e, (hl)
+        inc hl
+        ld d, (hl)
+        ld (dict_latest), de
+        jp next
+
+; ( -- ) 直後のセルの値を空き領域に書いて進める
+xt_append:      DW code_append
+code_append:
+        call inline_cell
+        ex de, hl
+        ld hl, (dict_here)
+        ld (hl), e
+        inc hl
+        ld (hl), d
+        inc hl
+        ld (dict_here), hl
+        jp next
+
+; ( -- ) 空き領域の先頭を直後のセルの値にする
+xt_set_here:    DW code_set_here
+code_set_here:
+        call inline_cell
+        ld (dict_here), hl
+        jp next
+
+; ( -- ) 最新の見出しの番地を記録する
+xt_save:        DW code_save
+code_save:
+        ld hl, (dict_latest)
+        ld (saved_latest), hl
+        jp next
+
+; ( -- n here ) 最新の見出しの番地と記録した値の差、空き領域の先頭
+xt_state:       DW code_state
+code_state:
+        ld hl, (dict_latest)
+        ld de, (saved_latest)
+        or a
+        sbc hl, de
+        push hl
+        ld hl, (dict_here)
+        push hl
+        jp next
+
+        INCLUDE "../../platform/pc8001mkiisr/console.asm"
+        INCLUDE "../../cpu/z80/kernel.asm"
+        INCLUDE "../../cpu/z80/dictionary.asm"
+
+; 名前。長さと文字列の並び
+
+s_drop:         DB 4, "DROP"
+s_dup:          DB 3, "DUP"
+s_swap:         DB 4, "SWAP"
+s_over:         DB 4, "OVER"
+s_rot:          DB 3, "ROT"
+s_to_r:         DB 2, ">R"
+s_r_from:       DB 2, "R>"
+s_plus:         DB 1, "+"
+s_lit:          DB 3, "LIT"
+s_exit:         DB 4, "EXIT"
+s_execute:      DB 7, "EXECUTE"
+s_xt_lit:       DB 6, "xt_lit"
+s_colon:        DB 8, "do_colon"
+s_none:         DB 3, "ZZZ"
+s_dro:          DB 3, "DRO"
+s_drops:        DB 5, "DROPS"
+s_minus:        DB 1, "-"
+s_ovex:         DB 4, "OVEX"
+s_xver:         DB 4, "XVER"
+s_low_drop:     DB 4, "drop"
+s_low_dup:      DB 3, "Dup"
+s_low_r:        DB 2, "r>"
+s_e:            DB 6, "ZABCDE"
+s_f:            DB 6, "ZABCDF"
+s_five:         DB 5, "ZABCD"
+s_seven:        DB 7, "ZABCDEF"
+s_x1:           DB 6, "XABCDE"
+s_x2:           DB 6, "ZXBCDE"
+s_x3:           DB 6, "ZAXCDE"
+s_x4:           DB 6, "ZABXDE"
+s_x5:           DB 6, "ZABCXE"
+s_one:          DB 1, "Z"
+s_two:          DB 2, "ZD"
+s_empty:        DB 0
+s_wrap:         DB 36, "DROP"                   ; 長さの下位5ビットだけが DROP と同じ
+        DS 32, 'A'
+s_31:           DB 31
+        DS 31, 'Q'
+s_30:           DB 30
+        DS 30, 'Q'
+; 文字列がページの境界をまたぐ
+        TO_PAGE_END 3
+s_split:        DB 4, "DROP"
+        ASSERT high s_split != high (s_split + 4)
+
+; スレッド
+
+        MACRO LOOK name                         ; 検索した xt を出力する
+        DW xt_lookup, name, xt_out
+        ENDM
+        MACRO RUN name                          ; 検索した語を実行する
+        DW xt_lookup, name, xt_execute
+        ENDM
+
+t_init:
+        DW xt_save, xt_state
+        DW xt_end
+
+t_all:
+        LOOK s_drop
+        LOOK s_dup
+        LOOK s_swap
+        LOOK s_over
+        LOOK s_rot
+        LOOK s_to_r
+        LOOK s_r_from
+        LOOK s_plus
+        DW xt_end
+
+t_hidden:
+        LOOK s_lit
+        LOOK s_exit
+        LOOK s_execute
+        LOOK s_xt_lit
+        LOOK s_colon
+        DW xt_end
+
+t_none:
+        LOOK s_none
+        LOOK s_dro
+        LOOK s_drops
+        LOOK s_minus
+        LOOK s_ovex
+        LOOK s_xver
+        LOOK s_empty
+        LOOK s_wrap
+        DW xt_end
+
+t_letter:
+        LOOK s_low_drop
+        LOOK s_low_dup
+        LOOK s_low_r
+        DW xt_end
+
+t_split_name:
+        LOOK s_split
+        DW xt_end
+
+t_ex_drop:
+        DW xt_lit, 901, xt_lit, 1
+        RUN s_drop
+        DW xt_end
+
+t_ex_dup:
+        DW xt_lit, 901, xt_lit, 5
+        RUN s_dup
+        DW xt_end
+
+t_ex_swap:
+        DW xt_lit, 901, xt_lit, 1, xt_lit, 2
+        RUN s_swap
+        DW xt_end
+
+t_ex_over:
+        DW xt_lit, 901, xt_lit, 1, xt_lit, 2
+        RUN s_over
+        DW xt_end
+
+t_ex_rot:
+        DW xt_lit, 901, xt_lit, 1, xt_lit, 2, xt_lit, 3
+        RUN s_rot
+        DW xt_end
+
+t_ex_r:
+        DW xt_lit, 901, xt_lit, 1, xt_lit, 2
+        RUN s_to_r
+        DW xt_out
+        RUN s_r_from
+        DW xt_out
+        DW xt_end
+
+t_ex_plus:
+        DW xt_lit, 901, xt_lit, 2, xt_lit, 3
+        RUN s_plus
+        DW xt_end
+
+t_keep_5:
+        DW xt_add, s_e, xt_dup, 0
+        LOOK s_e
+        LOOK s_f
+        LOOK s_five
+        LOOK s_seven
+        LOOK s_x1
+        LOOK s_x2
+        LOOK s_x3
+        LOOK s_x4
+        LOOK s_x5
+        DW xt_undo
+        DW xt_end
+
+t_lengths:
+        DW xt_add, s_e, xt_dup, 0
+        DW xt_add, s_five, xt_drop, 0
+        DW xt_add, s_seven, xt_swap, 0
+        LOOK s_f
+        LOOK s_five
+        LOOK s_seven
+        LOOK s_drop
+        DW xt_undo, xt_undo, xt_undo
+        DW xt_end
+
+t_long:
+        DW xt_add, s_31, xt_rot, 0
+        LOOK s_31
+        LOOK s_30
+        DW xt_undo
+        DW xt_end
+
+t_one:
+        LOOK s_one
+        DW xt_add, s_one, xt_over, 0
+        LOOK s_one
+        LOOK s_plus
+        DW xt_undo
+        LOOK s_one
+        DW xt_end
+
+t_immediate:
+        DW xt_add, s_two, xt_swap, DICT_IMMEDIATE
+        LOOK s_two
+        LOOK s_dup
+        DW xt_undo
+        DW xt_end
+
+t_redefine:
+        DW xt_add, s_dup, xt_drop, 0
+        LOOK s_dup
+        DW xt_add, s_dup, xt_over, 0
+        LOOK s_dup
+        LOOK s_drop
+        DW xt_undo
+        LOOK s_dup
+        DW xt_undo
+        LOOK s_dup
+        DW xt_end
+
+t_user:
+        DW xt_set_here, DICT_BASE
+        DW xt_add, s_two, 0, 0
+        DW xt_append, do_colon, xt_append, xt_dup, xt_append, xt_plus, xt_append, xt_exit
+        DW xt_lit, 901, xt_lit, 21
+        RUN s_two
+        DW xt_undo, xt_set_here, DICT_BASE
+        DW xt_end
+
+t_user_split:
+        DW xt_set_here, DICT_BASE + $1F8
+        DW xt_add, s_two, 0, 0
+        DW xt_append, do_colon, xt_append, xt_dup, xt_append, xt_plus, xt_append, xt_exit
+        DW xt_lit, 901, xt_lit, 21
+        RUN s_two
+        DW xt_undo, xt_set_here, DICT_BASE
+        DW xt_end
+
+t_page:
+        DW xt_set_here, DICT_BASE + $F6
+        DW xt_add, s_e, xt_rot, 0
+        LOOK s_f
+        LOOK s_drop
+        DW xt_undo
+        DW xt_set_here, DICT_BASE + $F7
+        DW xt_add, s_e, xt_rot, 0
+        LOOK s_f
+        LOOK s_drop
+        DW xt_undo
+        DW xt_set_here, DICT_BASE + $F8
+        DW xt_add, s_e, xt_rot, 0
+        LOOK s_f
+        LOOK s_drop
+        DW xt_undo
+        DW xt_set_here, DICT_BASE + $F9
+        DW xt_add, s_e, xt_rot, 0
+        LOOK s_f
+        LOOK s_drop
+        DW xt_undo
+        DW xt_set_here, DICT_BASE + $FA
+        DW xt_add, s_e, xt_rot, 0
+        LOOK s_f
+        LOOK s_drop
+        DW xt_undo
+        DW xt_set_here, DICT_BASE + $FB
+        DW xt_add, s_e, xt_rot, 0
+        LOOK s_f
+        LOOK s_drop
+        DW xt_undo
+        DW xt_set_here, DICT_BASE + $FC
+        DW xt_add, s_e, xt_rot, 0
+        LOOK s_f
+        LOOK s_drop
+        DW xt_undo
+        DW xt_set_here, DICT_BASE + $FD
+        DW xt_add, s_e, xt_rot, 0
+        LOOK s_f
+        LOOK s_drop
+        DW xt_undo
+        DW xt_set_here, DICT_BASE + $FE
+        DW xt_add, s_e, xt_rot, 0
+        LOOK s_f
+        LOOK s_drop
+        DW xt_undo
+        DW xt_set_here, DICT_BASE + $FF
+        DW xt_add, s_e, xt_rot, 0
+        LOOK s_f
+        LOOK s_drop
+        DW xt_undo
+        DW xt_set_here, DICT_BASE
+        DW xt_end
+
+t_full:
+        DW xt_fill
+        DW xt_lit, 128, xt_probe, s_drop, xt_probe, s_none
+        DW xt_end
+
+t_last:
+        LOOK s_drop
+        LOOK s_dup
+        LOOK s_swap
+        LOOK s_over
+        LOOK s_rot
+        LOOK s_to_r
+        LOOK s_r_from
+        LOOK s_plus
+        DW xt_state
+        DW xt_end
+
+cases:
+        DB "INIT", 0
+        DW t_init
+        DB 0
+        DB 2
+        DW DICT_BASE, 0
+        DB "ALL", 0
+        DW t_all
+        DB 8
+        DW xt_drop, xt_dup, xt_swap, xt_over, xt_rot, xt_to_r, xt_r_from, xt_plus
+        DB 0
+        DB "HIDDEN", 0
+        DW t_hidden
+        DB 5
+        DW 0, 0, 0, 0, 0
+        DB 0
+        DB "NONE", 0
+        DW t_none
+        DB 8
+        DW 0, 0, 0, 0, 0, 0, 0, 0
+        DB 0
+        DB "LETTER", 0
+        DW t_letter
+        DB 3
+        DW 0, 0, 0
+        DB 0
+        DB "SPLIT-NAME", 0
+        DW t_split_name
+        DB 1
+        DW xt_drop
+        DB 0
+        DB "EX-DROP", 0
+        DW t_ex_drop
+        DB 0
+        DB 1
+        DW 901
+        DB "EX-DUP", 0
+        DW t_ex_dup
+        DB 0
+        DB 3
+        DW 5, 5, 901
+        DB "EX-SWAP", 0
+        DW t_ex_swap
+        DB 0
+        DB 3
+        DW 1, 2, 901
+        DB "EX-OVER", 0
+        DW t_ex_over
+        DB 0
+        DB 4
+        DW 1, 2, 1, 901
+        DB "EX-ROT", 0
+        DW t_ex_rot
+        DB 0
+        DB 4
+        DW 1, 3, 2, 901
+        DB "EX-R", 0
+        DW t_ex_r
+        DB 2
+        DW 1, 2
+        DB 1
+        DW 901
+        DB "EX-PLUS", 0
+        DW t_ex_plus
+        DB 0
+        DB 2
+        DW 5, 901
+        DB "KEEP-5", 0
+        DW t_keep_5
+        DB 9
+        DW xt_dup, xt_dup, 0, 0, 0, 0, 0, 0
+        DW 0
+        DB 0
+        DB "LENGTHS", 0
+        DW t_lengths
+        DB 4
+        DW xt_dup, xt_drop, xt_swap, xt_drop
+        DB 0
+        DB "LONG", 0
+        DW t_long
+        DB 2
+        DW xt_rot, 0
+        DB 0
+        DB "ONE", 0
+        DW t_one
+        DB 4
+        DW 0, xt_over, xt_plus, 0
+        DB 0
+        DB "IMMEDIATE", 0
+        DW t_immediate
+        DB 2
+        DW xt_swap, xt_dup
+        DB 0
+        DB "REDEFINE", 0
+        DW t_redefine
+        DB 5
+        DW xt_drop, xt_over, xt_drop, xt_drop, xt_dup
+        DB 0
+        DB "USER", 0
+        DW t_user
+        DB 0
+        DB 2
+        DW 42, 901
+        DB "USER-SPLIT", 0
+        DW t_user_split
+        DB 0
+        DB 2
+        DW 42, 901
+        DB "PAGE", 0
+        DW t_page
+        DB 20
+        DW xt_rot, xt_drop, xt_rot, xt_drop, xt_rot, xt_drop, xt_rot, xt_drop
+        DW xt_rot, xt_drop, xt_rot, xt_drop, xt_rot, xt_drop, xt_rot, xt_drop
+        DW xt_rot, xt_drop, xt_rot, xt_drop
+        DB 0
+        DB "FULL", 0
+        DW t_full
+        DB 0
+        DB FULL_STACK
+        DB "LAST", 0
+        DW t_last
+        DB 8
+        DW xt_drop, xt_dup, xt_swap, xt_over, xt_rot, xt_to_r, xt_r_from, xt_plus
+        DB 2
+        DW DICT_BASE, 0
+        DB 0
+CASE_TOTAL      EQU 24
+
+pass_text:      DB "DICTIONARY TEST PASSED", 13, 0
+fail_text:      DB "DICTIONARY TEST FAILED", 13, 0
+
+find_name:      DW 0
+add_name:       DW 0
+add_xt:         DW 0
+add_flag:       DW 0
+saved_latest:   DW 0
+
+dict_latest:                                    ; 初期辞書が付く。以後に何も置かない
+        ASSERT PATTERN_HIGH < DSTACK_LIMIT

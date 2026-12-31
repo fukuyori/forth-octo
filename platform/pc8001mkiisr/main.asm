@@ -57,10 +57,13 @@ close_text:     DB "]", 13, 0
 
         INCLUDE "console.asm"
         INCLUDE "../../cpu/z80/kernel.asm"
+        INCLUDE "../../cpu/z80/dictionary.asm"
 
 LINE_SIZE       EQU 160
 line_buffer:    DS LINE_SIZE
-image_end:
+
+; tools/dict.zig がこの番地に初期辞書を付け、image_end を決める。以後に何も置かない。
+; スタックと重ならないことは、付けた後に tools/cmt.zig が調べる。
+dict_latest:
 
         ASSERT cold >= RESIDENT_BASE && cold < OCTO_LIMIT
-        ASSERT image_end <= DSTACK_LIMIT
