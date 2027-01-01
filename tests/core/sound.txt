@@ -62,6 +62,18 @@
 > .
 =  STACK UNDER FLOW ! 
 
+# ないチャネルへの操作は、ほかのレジスタも変えない。
+@ CHANNEL-NONE
+> 4400 0 TONE 440 3 TONE 440 50 3 NOTE 3 NOISE 5 3 VOL 3 QUIET
+= 
+> 0 SSG . CR 6 SSG . CR 7 SSG 1024 * . CR 8 SSG .
+= 28
+= 16
+= -2048
+= 15
+> .
+=  STACK UNDER FLOW ! 
+
 @ CHANNELS
 > 4400 0 TONE 5000 1 TONE 2 NOISE
 = 
