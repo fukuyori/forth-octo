@@ -38,4 +38,9 @@ pub const words = [_]Word{
     .{ .name = "GGET", .xt = "xt_gget", .needs = 2 },
     .{ .name = "MSEC", .xt = "xt_msec" },
     .{ .name = "KEYS", .xt = "xt_keys" },
+    .{ .name = "TONE", .xt = "xt_tone", .needs = 2 },
+    .{ .name = "QUIET", .xt = "xt_quiet", .needs = 1 },
+    .{ .name = "NOTE", .xt = "xt_note", .needs = 3 },
+    .{ .name = "VOL", .xt = "xt_vol", .needs = 2 },
+    .{ .name = "NOISE", .xt = "xt_noise", .needs = 1 },
 };

@@ -1,5 +1,5 @@
 ; SPDX-License-Identifier: MIT
-; 描画の試験に要るが、まだ製品にない語。試験イメージだけに置く。
+; 描画と発音の試験に要るが、まだ製品にない語。試験イメージだけに置く。
 
 ; 初期辞書の後に補助の語をつなぐ。ケースの始めに、起動の直後だけ呼ばれる。BC、DE、HL を壊す。
 add_helpers:
@@ -19,7 +19,9 @@ helper_less:    DW helper_minus, xt_less
         DB 2 << DICT_NEEDS_SHIFT, 1, "<"
 helper_spin:    DW helper_less, xt_spin
         DB 1 << DICT_NEEDS_SHIFT, 4, "SPIN"
-helper_last:    DW helper_spin, xt_frame
+helper_ssg:     DW helper_spin, xt_ssg
+        DB 1 << DICT_NEEDS_SHIFT, 3, "SSG"
+helper_last:    DW helper_ssg, xt_frame
         DB 1 << DICT_NEEDS_SHIFT, 5, "FRAME"
 
 ; HERE ( -- 番地 )
@@ -76,6 +78,19 @@ code_spin:
         ld a, h
         or l
         jr nz, .loop
+        jp next
+
+; SSG ( 番号 -- n ) 音源のレジスタを読む。NOTE の音が残っていないときに使う
+xt_ssg:         DW code_ssg
+code_ssg:
+        pop hl
+        ld a, l
+        out (PORT_SSG_REG), a
+        nop
+        in a, (PORT_SSG_DATA)
+        ld l, a
+        ld h, 0
+        push hl
         jp next
 
 ; FRAME ( n -- ) 垂直帰線の始まりを n 回待つ

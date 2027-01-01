@@ -1,6 +1,6 @@
 ; SPDX-License-Identifier: MIT
 ; 割り込みによる時間の管理と、押しているキーの読取り。RESIDENT_BASE で読み込む。
-; 割り込みは垂直帰線の始まりごとに1回受け付け、経過時間を進める。
+; 割り込みは垂直帰線の始まりごとに1回受け付け、経過時間を進めて、長さを決めた音を止める。
 ;
 ; IM 2 のベクターの番地は、上位が I、下位がレベルの2倍になる。表の先頭はレベル0（USART）の
 ; 欄だが、レベル0はポート $E6 で常に禁止するので、起動用の命令を置く。
@@ -56,9 +56,13 @@ irq_frame:
         ld a, (hl)
         adc a, FRAME_MSEC
         ld (hl), a
-        jr nc, irq_end
+        jr nc, .counted
         inc hl
         inc (hl)
+.counted:
+        ld a, (snd_notes)
+        or a
+        call nz, snd_tick
 irq_end:                                        ; フレームごとの処理は、この前に加える
         ld a, IRQ_LEVELS
         out (PORT_IRQ_LEVEL), a

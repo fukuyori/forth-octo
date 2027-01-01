@@ -3,14 +3,17 @@
 ; 製品には含めない。#4380 の測定に使う。
 ;
 ; 起動すると描く図形を作り、負荷の種類をキーで選ばせる。D は描画だけ、S は発音だけ、B は同時。
+; D では音量を0にして、同じ発音の処理を行う。S では図形を止める。
 ; 選ぶと基準画面を表示し、60秒後に LOAD END を表示して止まる。やり直すときは GC000。
 ;
-; 描画と入力は、製品の語を ITC のスレッドから呼ぶ。製品にまだない語は、このファイルと helpers.asm
+; 描画、発音、入力は、製品の語を ITC のスレッドから呼ぶ。製品にまだない語は、このファイルと helpers.asm
 ; に置く。各スレッドの前に、Forth で書いた場合の形を示す。
 ;
 ; 図形は毎回2ドット動く。自動の A、B、C は横に往復し、端に着いた次の回に向きを変える。入力の M は、
 ; 最後に押した方向へ進み続け、範囲の端で止まる。同時に押した方向は足し合わせ、反対どうしは
 ; 打ち消す。決定は無視する。重なったときは A、B、C、M の順に上になる。
+;
+; 音はチャネル0で、NOTES の4つの音程を0.5秒ごとに繰り返す。
 ;
 ; 描画先のページには、表示中の1回前の図形が残っている。そこで、表示中の位置（MX など）のほかに
 ; その1回前の位置（MX1 など）を覚えておき、まずそこを消してから、位置を進めて描く。
@@ -26,6 +29,7 @@
         ORG RESIDENT_BASE
 
 LOAD_MSEC       EQU 60000
+TUNE_MSEC       EQU 500                         ; 音程を変える間隔
 LOAD_DRAW       EQU 1                           ; MODE のビット
 LOAD_SOUND      EQU 2
 SIZE            EQU 16                          ; 図形の幅と高さ
@@ -67,25 +71,36 @@ main:
         DW xt_0branch, target
         ENDM
 
-; LOAD  PICTURES SELECT READY MSEC T0 !
-;       BEGIN KEYS PAD !
-;         MODE @ 2 AND IF TUNE THEN
+; LOAD  PICTURES SELECT READY MODE @ 2 AND IF 15 ELSE 0 THEN 0 VOL
+;       MSEC DUP T0 ! 500 - TS ! 0 NI !
+;       BEGIN KEYS PAD ! TUNE
 ;         MODE @ 1 AND IF ERASE MOVE DRAW THEN
-;         GSHOW MSEC T0 @ - 60000 U< 0= UNTIL
+;         GSHOW MSEC T0 @ - 60000 U< 0= UNTIL 0 QUIET
 load:
         DW pictures, xt_select, ready
-mark_start:
-        DW xt_msec
-        STORE t0
-mark_input:
-        DW xt_keys
-        STORE pad
         FETCH mode
         LITERAL LOAD_SOUND
         DW xt_and
-        IF_ZERO .silent
-        ; #4379 で、発音を更新する語をここに置く
-.silent:
+        IF_ZERO .mute
+        LITERAL 15
+        DW xt_branch, .volume
+.mute:
+        LITERAL 0
+.volume:
+        LITERAL 0
+        DW xt_vol
+mark_start:
+        DW xt_msec, xt_dup
+        STORE t0
+        LITERAL TUNE_MSEC
+        DW xt_minus
+        STORE ts                                ; 最初の音は、最初の更新で鳴らす
+        LITERAL 0
+        STORE ni
+mark_input:
+        DW xt_keys
+        STORE pad
+        DW tune
         FETCH mode
         LITERAL LOAD_DRAW
         DW xt_and
@@ -99,7 +114,32 @@ mark_done:
         DW xt_u_less, xt_0equal
         IF_ZERO mark_input
 mark_end:
-        DW xt_finish
+        LITERAL 0
+        DW xt_quiet, xt_finish
+
+; TUNE  MSEC TS @ - 500 U< 0= IF
+;         500 TS +! NOTES NI @ + @ 0 TONE NI @ 2 + 6 AND NI ! THEN
+tune:
+        DW do_colon, xt_msec
+        FETCH ts
+        DW xt_minus
+        LITERAL TUNE_MSEC
+        DW xt_u_less, xt_0equal
+        IF_ZERO .done
+        LITERAL TUNE_MSEC
+        DW ts, xt_plus_store, notes
+        FETCH ni
+        DW xt_plus, xt_fetch
+        LITERAL 0
+        DW xt_tone
+        FETCH ni
+        LITERAL 2
+        DW xt_plus
+        LITERAL 6
+        DW xt_and
+        STORE ni
+.done:
+        DW xt_exit
 
 ; PICTURES  図形を作る。SHAPE の名前は、対話の行の代わりに xt_name で与える
 pictures:
@@ -272,6 +312,9 @@ name_m:         DB "PM"
 ; 変数。VARIABLE 名前 で作る語と同じ形にする
 mode:           DW do_body, 0
 t0:             DW do_body, 0
+ts:             DW do_body, 0                   ; 今の音を鳴らし始めるはずだった時刻
+ni:             DW do_body, 0                   ; 次の音の、NOTES の中の位置
+notes:          DW do_body, 2616, 3296, 3920, 5233
 pad:            DW do_body, 0                   ; この回に読んだ KEYS の値
 dir:            DW do_body, 0                   ; 進んでいる方向
 ax:             DW do_body, 0
@@ -561,8 +604,10 @@ code_0branch:
         INCLUDE "../../cpu/z80/number.asm"
         INCLUDE "../../cpu/z80/interpreter.asm"
         INCLUDE "../../platform/pc8001mkiisr/graphics.asm"
+        INCLUDE "../../platform/pc8001mkiisr/sound.asm"
         INCLUDE "../../cpu/z80/graphics.asm"
         INCLUDE "../../cpu/z80/time.asm"
+        INCLUDE "../../cpu/z80/sound.asm"
         INCLUDE "helpers.asm"
 
 dict_initial:                                   ; 初期辞書が付く。以後に何も置かない

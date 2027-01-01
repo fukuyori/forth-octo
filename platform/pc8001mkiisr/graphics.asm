@@ -6,8 +6,8 @@
 ; コード、変数、スタックだけを使うので、途中で割り込まれてもよい。
 ; 各プレーンでページ0は $8000、ページ1は $A000 から始まり、1行は40バイト、左が上位ビット。
 ;
-; 図形データは、左から16ドット幅の帯ごと、その中は青、赤、緑のプレーンごとに、上から
-; 1行2バイトで並ぶ。幅の端数は0で埋める。
+; 図形データは、左から16ドット幅の帯ごと、その中は上から1行ごとに、青、赤、緑のプレーンの順に
+; 2バイトずつ並ぶ。幅の端数は0で埋める。
 
 GFX_WIDTH       EQU 320
 GFX_HEIGHT      EQU 200
@@ -22,6 +22,8 @@ cap_table:
         DW 1                                    ; 文字の画面を重ねて表示する
         DW 6146
         DW FRAME_MSEC + 1                       ; MSEC は垂直帰線ごとに進む
+        DW SND_CHANNELS, SND_LOWEST, SND_HIGHEST, SND_VOLUMES
+        DW 1                                    ; NOISE が使える
 CAP_COUNT       EQU ($ - cap_table) / 2
 
 gfx_active:     DB 0
@@ -56,7 +58,7 @@ gfx_open:
         ld (gfx_active), a
         ret
 
-io_reset:
+gfx_close:
         ld a, (gfx_active)
         or a
         ret z
@@ -369,13 +371,13 @@ gfx_convert:
         add a, l
 .full:
         ld (.count), a
-        ld a, 1
-.plane:
-        ld (.color_bit + 1), a
         ld hl, (shape_source)
         ld a, (shape_height)
 .row:
         push af
+        ld a, 1
+.plane:
+        ld (.color_bit + 1), a
         push hl
         ld a, (.count)
         ld c, a
@@ -399,15 +401,15 @@ gfx_convert:
         inc iy
         inc iy
         pop hl
+        ld a, (.color_bit + 1)
+        add a, a
+        cp 8
+        jr nz, .plane
         ld de, (shape_width)
         add hl, de
         pop af
         dec a
         jr nz, .row
-        ld a, (.color_bit + 1)
-        add a, a
-        cp 8
-        jr nz, .plane
         ld hl, (shape_source)
         ld de, 16
         add hl, de
@@ -425,6 +427,9 @@ gfx_convert:
 
 ; 図形の転送。1行ごとに、主RAMで2バイトを読んでレジスタの中で x に合わせてずらし、プレーンを
 ; 選んで3バイトに書く。中継の領域は使わない。
+;
+; 帯の16ドットがすべて画面の中にあれば、put_fast_ の本体で、1行の3プレーンを続けて描く。画面の
+; 端にかかる帯と、幅の端数の帯は、プレーンごとに描く本体で、描くドットを切り取りながら描く。
 
 gfx_put:
         ld a, (put_x)
@@ -444,18 +449,45 @@ gfx_put:
         ld (put_left_skip + 1), a
 .head:
         ld (put_head + 1), hl
+        call put_fast_prepare
         ld hl, (gfx_skip)
-        add hl, hl
+        call .times_6
         ld de, (put_source)
         add hl, de
         ld (put_source), hl
         ld hl, (put_height)
-        add hl, hl
-        ld (put_plane_size), hl
+        call .times_6
+        ld (put_strip_size), hl
         ld a, (put_y)
         call gfx_row
         ld (put_row), hl
 .strip:
+        ld hl, (put_width)
+        ld de, 16
+        or a
+        sbc hl, de
+        jr c, .partial
+        ld hl, (put_x)
+        ld de, GFX_WIDTH - 16 + 1
+        or a
+        sbc hl, de
+        jr nc, .partial                         ; 左の外は、符号なしの大きな値になる
+        add hl, de
+        srl h
+        rr l
+        srl l
+        srl l
+        ld de, (put_row)
+        add hl, de
+        ex de, hl
+        ld iy, (put_source)
+        ld a, (put_rows)
+        ld b, a
+.fast:
+        call put_fast_aligned
+        out (PORT_MAIN_RAM), a
+        jp .next_strip
+.partial:
         ld hl, (put_x)
         ld de, 15
         add hl, de
@@ -542,9 +574,7 @@ gfx_put:
         out (PORT_MAIN_RAM), a
 .next_strip:
         ld hl, (put_source)
-        ld de, (put_plane_size)
-        add hl, de
-        add hl, de
+        ld de, (put_strip_size)
         add hl, de
         ld (put_source), hl
         ld hl, (put_x)
@@ -558,6 +588,14 @@ gfx_put:
         ret z
         ret c
         jp .strip
+
+.times_6:                                       ; HL を6倍する。DE を壊す
+        add hl, hl
+        ld d, h
+        ld e, l
+        add hl, hl
+        add hl, de
+        ret
 
 .times_5:
         ld b, a
@@ -574,10 +612,9 @@ gfx_put:
         ld iyl, a
         ld hl, (put_address)
         call .run
-        pop hl
-        ld de, (put_plane_size)
-        add hl, de
-        ex de, hl
+        pop de
+        inc de
+        inc de
         ret
 .run:
         ld bc, (put_head + 1)
@@ -663,6 +700,10 @@ put_first:
         ld (hl), a
         ld bc, GFX_STRIDE + 2
         add hl, bc
+        inc de                                  ; ほかの2プレーンを飛ばす
+        inc de
+        inc de
+        inc de
         dec iyl
 put_head:
         jp nz, put_right
@@ -686,7 +727,260 @@ put_left_bits:
         ASSERT $ - put_left_bits == 3 * 5
         jp put_tail
 
+; 帯の全体が画面の中にあるときの本体。DE＝左端の番地、IY＝図形データ、B＝行数。
+; 往復の無駄を省くため、赤のプレーンだけ右から左へ書く。AF、BC、DE、HL、IY を壊す。
+
+; 現在の x の端数に合わせて本体を選び、ずらす量と、両端で残すドットを書き込む。
+put_fast_prepare:
+        ld a, (put_shift)
+        or a
+        ld hl, put_fast_aligned
+        jr z, .select
+        ld c, a
+        call right_ones
+        ld b, a                                 ; 右端で残すドット。左端では反対になる
+        ld h, 0
+        ld l, c
+        add hl, hl
+        ld de, .shifts - 2
+        add hl, de
+        ld e, (hl)
+        inc hl
+        ld d, (hl)
+        ex de, hl
+        ld a, c
+        cp 4
+        ld a, b
+        jr nc, .left
+        ld (put_fast_right.shift_b), hl
+        ld (put_fast_right.shift_r), hl
+        ld (put_fast_right.shift_g), hl
+        ld (put_fast_right.last_b), a
+        ld (put_fast_right.last_r), a
+        ld (put_fast_right.last_g), a
+        cpl
+        ld (put_fast_right.first_b), a
+        ld (put_fast_right.first_r), a
+        ld (put_fast_right.first_g), a
+        ld hl, put_fast_right
+        jr .select
+.left:
+        ld (put_fast_left.shift_b), hl
+        ld (put_fast_left.shift_r), hl
+        ld (put_fast_left.shift_g), hl
+        ld (put_fast_left.last_b), a
+        ld (put_fast_left.last_r), a
+        ld (put_fast_left.last_g), a
+        cpl
+        ld (put_fast_left.first_b), a
+        ld (put_fast_left.first_r), a
+        ld (put_fast_left.first_g), a
+        ld hl, put_fast_left
+.select:
+        ld (gfx_put.fast + 1), hl
+        ret
+; ずらす命令の並びの先頭2バイト。余る組を飛ばす JR か、飛ばさないときの元の命令
+.shifts:
+        DB $18, 2 * 5 - 2                       ; 右へ1～3
+        DB $18, 1 * 5 - 2
+        DB $CB, $3C                             ; SRL H
+        DB $29, $17                             ; 右へ4～7。左へ4～1ずらす。ADD HL,HL、RLA
+        DB $18, 1 * 2 - 2
+        DB $18, 2 * 2 - 2
+        DB $18, 3 * 2 - 2
+
+        MACRO FAST_READ offset
+        out (PORT_MAIN_RAM), a
+        ld h, (iy + offset)
+        ld l, (iy + offset + 1)
+        ENDM
+
+        MACRO FAST_NEXT_ROW width               ; HL＝最後に書いた番地
+        ld de, 6
+        add iy, de
+        ld e, GFX_STRIDE - width
+        add hl, de
+        ex de, hl
+        dec b
+        ENDM
+
+        MACRO FAST_SHIFT_RIGHT                  ; HL を右へずらし、出たドットを A に入れる
+        DUP 3
+        srl h
+        rr l
+        rra
+        EDUP
+        ENDM
+
+        MACRO FAST_SHIFT_LEFT                   ; HL を左へずらし、出たドットを A に入れる
+        DUP 4
+        add hl, hl
+        rla
+        EDUP
+        ENDM
+
+put_fast_right:
+        FAST_READ 0
+        xor a
+.shift_b:
+        FAST_SHIFT_RIGHT
+        ld c, a
+        ex de, hl
+        out (PORT_PLANE + 0), a
+        ld a, (hl)
+.first_b: EQU $ + 1
+        and 0
+        or d
+        ld (hl), a
+        inc hl
+        ld (hl), e
+        inc hl
+        ld a, (hl)
+.last_b: EQU $ + 1
+        and 0
+        or c
+        ld (hl), a
+        ex de, hl
+        FAST_READ 2
+        xor a
+.shift_r:
+        FAST_SHIFT_RIGHT
+        ld c, a
+        ex de, hl
+        out (PORT_PLANE + 1), a
+        ld a, (hl)
+.last_r: EQU $ + 1
+        and 0
+        or c
+        ld (hl), a
+        dec hl
+        ld (hl), e
+        dec hl
+        ld a, (hl)
+.first_r: EQU $ + 1
+        and 0
+        or d
+        ld (hl), a
+        ex de, hl
+        FAST_READ 4
+        xor a
+.shift_g:
+        FAST_SHIFT_RIGHT
+        ld c, a
+        ex de, hl
+        out (PORT_PLANE + 2), a
+        ld a, (hl)
+.first_g: EQU $ + 1
+        and 0
+        or d
+        ld (hl), a
+        inc hl
+        ld (hl), e
+        inc hl
+        ld a, (hl)
+.last_g: EQU $ + 1
+        and 0
+        or c
+        ld (hl), a
+        FAST_NEXT_ROW 2
+        jp nz, put_fast_right
+        ret
+
+put_fast_left:
+        FAST_READ 0
+        xor a
+.shift_b:
+        FAST_SHIFT_LEFT
+        ld c, a
+        ex de, hl
+        out (PORT_PLANE + 0), a
+        ld a, (hl)
+.first_b: EQU $ + 1
+        and 0
+        or c
+        ld (hl), a
+        inc hl
+        ld (hl), d
+        inc hl
+        ld a, (hl)
+.last_b: EQU $ + 1
+        and 0
+        or e
+        ld (hl), a
+        ex de, hl
+        FAST_READ 2
+        xor a
+.shift_r:
+        FAST_SHIFT_LEFT
+        ld c, a
+        ex de, hl
+        out (PORT_PLANE + 1), a
+        ld a, (hl)
+.last_r: EQU $ + 1
+        and 0
+        or e
+        ld (hl), a
+        dec hl
+        ld (hl), d
+        dec hl
+        ld a, (hl)
+.first_r: EQU $ + 1
+        and 0
+        or c
+        ld (hl), a
+        ex de, hl
+        FAST_READ 4
+        xor a
+.shift_g:
+        FAST_SHIFT_LEFT
+        ld c, a
+        ex de, hl
+        out (PORT_PLANE + 2), a
+        ld a, (hl)
+.first_g: EQU $ + 1
+        and 0
+        or c
+        ld (hl), a
+        inc hl
+        ld (hl), d
+        inc hl
+        ld a, (hl)
+.last_g: EQU $ + 1
+        and 0
+        or e
+        ld (hl), a
+        FAST_NEXT_ROW 2
+        jp nz, put_fast_left
+        ret
+
+put_fast_aligned:                               ; ずらさない
+        FAST_READ 0
+        out (PORT_PLANE + 0), a
+        ld a, h
+        ld (de), a
+        inc de
+        ld a, l
+        ld (de), a
+        FAST_READ 2
+        out (PORT_PLANE + 1), a
+        ld a, l
+        ld (de), a
+        dec de
+        ld a, h
+        ld (de), a
+        FAST_READ 4
+        out (PORT_PLANE + 2), a
+        ld a, h
+        ld (de), a
+        inc de
+        ld a, l
+        ld (de), a
+        ex de, hl
+        FAST_NEXT_ROW 1
+        jp nz, put_fast_aligned
+        ret
+
 put_shift:      DB 0
-put_plane_size: DW 0                            ; 1つの帯の1プレーンのバイト数
+put_strip_size: DW 0                            ; 1つの帯のバイト数
 put_row:        DW 0                            ; 描き始める行の左端
 put_address:    DW 0

@@ -19,8 +19,10 @@ boot_message:   DB "FORTH OCTO PC-8001MKIISR", 13, 0
         INCLUDE "../../cpu/z80/number.asm"
         INCLUDE "../../cpu/z80/interpreter.asm"
         INCLUDE "graphics.asm"
+        INCLUDE "sound.asm"
         INCLUDE "../../cpu/z80/graphics.asm"
         INCLUDE "../../cpu/z80/time.asm"
+        INCLUDE "../../cpu/z80/sound.asm"
 
 ; tools/dict.zig がこの番地に初期辞書を付け、image_end を決める。以後に何も置かない。
 ; スタックと重ならないことは、付けた後に tools/cmt.zig が調べる。

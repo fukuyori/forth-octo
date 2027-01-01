@@ -48,6 +48,9 @@ IRQ_LEVELS      EQU 2
 PORT_IRQ_ENABLE EQU $E6         ; bit 2 は USART、1 は垂直帰線、0 は 600 Hz
 IRQ_ENABLE_FRAME EQU $02
 
+PORT_SSG_REG    EQU $44         ; 音源のレジスタ番号
+PORT_SSG_DATA   EQU $45         ; 選んだレジスタの読み書き
+
 PORT_MODE1      EQU $31         ; 画面の方式。書込み専用
 MODE1_TEXT      EQU $11         ; 起動時の $19 から、グラフィックの表示だけを止めた値
 MODE1_GRAPHICS  EQU $1D         ; 320×200、8色、2ページ

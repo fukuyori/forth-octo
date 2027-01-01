@@ -35,6 +35,7 @@ pub fn build(b: *std.Build) void {
         .{ "--all", "tests/core/graphics.txt" },
         .{ "--all", "tests/core/shape.txt" },
         .{ "--all", "tests/core/time.txt" },
+        .{ "--all", "tests/core/sound.txt" },
     });
 
     const test_step = b.step("test", "ROM不要の公開試験（初期辞書、配置、CMT生成の検査）");
@@ -97,12 +98,14 @@ fn addImage(b: *std.Build, tools: Tools, image: Image) *std.Build.Step {
         "platform/pc8001mkiisr/console.asm",
         "platform/pc8001mkiisr/graphics.asm",
         "platform/pc8001mkiisr/interrupt.asm",
+        "platform/pc8001mkiisr/sound.asm",
         "cpu/z80/kernel.asm",
         "cpu/z80/dictionary.asm",
         "cpu/z80/number.asm",
         "cpu/z80/interpreter.asm",
         "cpu/z80/graphics.asm",
         "cpu/z80/time.asm",
+        "cpu/z80/sound.asm",
         "tests/pc8001mkiisr/compat.asm",
         "tests/pc8001mkiisr/helpers.asm",
         "tests/pc8001mkiisr/pattern.inc",

@@ -337,7 +337,9 @@ case_bad:       DB 0
         INCLUDE "../../cpu/z80/interpreter.asm"
         IFDEF GRAPHICS
         INCLUDE "../../platform/pc8001mkiisr/graphics.asm"
+        INCLUDE "../../platform/pc8001mkiisr/sound.asm"
         INCLUDE "../../cpu/z80/graphics.asm"
+        INCLUDE "../../cpu/z80/sound.asm"
         INCLUDE "helpers.asm"
         ELSE
         INCLUDE "stub.asm"

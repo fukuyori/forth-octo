@@ -1,0 +1,122 @@
+# 発音の語の試験。書式は tests/core/definition.txt と同じ。-、SSG、FRAME は試験イメージだけに置く語。
+# SSG は音源のレジスタを読む。0～5は周期、7は止める音と雑音、8～10は音量。7番の上位2ビットは機械の
+# 状態によるので、1024 を掛けて捨てる。
+
+@ API-12
+> 2616 99 TONE 99 QUIET 1 .
+= 1
+> .
+=  STACK UNDER FLOW ! 
+
+@ SOUND-CAP
+> 11 CAP . 14 CAP . 15 CAP . 16 CAP .
+= 31610
+> 12 CAP . CR 13 CAP .
+= 306
+= -3036
+> .
+=  STACK UNDER FLOW ! 
+
+@ TONE
+> 2616 0 TONE 0 SSG . CR 1 SSG .
+= 222
+= 1
+> 3296 0 TONE 0 SSG . CR 1 SSG .
+= 123
+= 1
+> 3920 0 TONE 0 SSG . CR 1 SSG .
+= 63
+= 1
+> 5233 0 TONE 0 SSG . CR 1 SSG .
+= 239
+= 0
+> 7 SSG 1024 * . CR 8 SSG . CR 9 SSG . CR 10 SSG .
+= -2048
+= 15
+= 0
+= 0
+> 0 QUIET 8 SSG .
+= 0
+> .
+=  STACK UNDER FLOW ! 
+
+# 範囲の外は、出せる限界の値にする。
+@ TONE-LIMIT
+> 0 1 TONE 2 SSG . CR 3 SSG .
+= 255
+= 15
+> 305 1 TONE 2 SSG . CR 3 SSG .
+= 255
+= 15
+> 306 1 TONE 2 SSG . CR 3 SSG .
+= 245
+= 15
+> 62500 1 TONE 2 SSG . CR 3 SSG .
+= 20
+= 0
+> -1 1 TONE 2 SSG . CR 3 SSG .
+= 20
+= 0
+> 440 3 TONE 440 -1 TONE 440 256 TONE 2 SSG .
+= 20
+> .
+=  STACK UNDER FLOW ! 
+
+@ CHANNELS
+> 4400 0 TONE 5000 1 TONE 2 NOISE
+= 
+> 0 SSG . CR 2 SSG . CR 7 SSG 1024 * .
+= 28
+= 250
+= 28672
+> 1 QUIET 8 SSG . CR 9 SSG . CR 10 SSG .
+= 15
+= 0
+= 15
+> .
+=  STACK UNDER FLOW ! 
+
+@ VOL
+> 5 0 VOL 8 SSG . 4400 0 TONE 8 SSG .
+= 05
+> 99 0 VOL 8 SSG . 0 0 VOL 8 SSG . -1 0 VOL 8 SSG .
+= 15015
+> 3 9 VOL 3 1 VOL 1 NOISE 9 SSG .
+= 3
+> .
+=  STACK UNDER FLOW ! 
+
+# 162 ミリ秒は10フレーム、163 ミリ秒は11フレームで止まる。
+@ NOTE
+> : ZA 1 FRAME 4400 162 0 NOTE 9 FRAME 5 SPIN 8 SSG . 1 FRAME 5 SPIN 8 SSG . ; ZA
+= 150
+> : ZB 1 FRAME 4400 163 0 NOTE 10 FRAME 5 SPIN 8 SSG . 1 FRAME 5 SPIN 8 SSG . ; ZB
+= 150
+> .
+=  STACK UNDER FLOW ! 
+
+# ms が0なら音を止める。TONE と QUIET は NOTE の残り時間を捨てる。
+@ NOTE-CANCEL
+> 4400 0 TONE 4400 0 0 NOTE 8 SSG .
+= 0
+> 4400 50 0 NOTE 4400 0 TONE 10 FRAME 8 SSG .
+= 15
+> 4400 50 0 NOTE 0 QUIET 4400 0 TONE 10 FRAME 8 SSG .
+= 15
+> .
+=  STACK UNDER FLOW ! 
+
+@ SOUND-ERROR
+> 5 0 VOL 4400 0 TONE 4400 50 1 NOTE 2 NOISE .
+=  STACK UNDER FLOW ! 
+> 7 SSG 1024 * . CR 8 SSG . 9 SSG . 10 SSG .
+= -1024
+= 000
+> 4400 0 TONE 8 SSG .
+= 15
+> 1 TONE
+=  STACK UNDER FLOW ! 
+> 1 1 NOTE
+=  STACK UNDER FLOW ! 
+> 8 SSG .
+= 0

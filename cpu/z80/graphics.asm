@@ -7,7 +7,7 @@
 ;   cap_table、CAP_COUNT   CAP が返す値の並びと個数。並びの外の番号は0になる
 ;   gfx_active  描画中なら1
 ;   gfx_open    描画を始める。HL に結果を返す
-;   io_reset    描画中なら文字の画面に戻す。エラーで対話に戻るときにも呼ばれる
+;   gfx_close   描画中なら文字の画面に戻す
 ;   gfx_clear   描画先のページを gfx_color で塗る
 ;   gfx_dot     画面内の x＝HL、y＝DE に gfx_color の点を描く
 ;   gfx_get     画面内の x＝HL、y＝DE の点の色を A に返す
@@ -54,7 +54,7 @@ code_gopen:
 xt_gend:        DW code_gend
 code_gend:
         push bc
-        call io_reset
+        call gfx_close
         pop bc
         jp next
 
