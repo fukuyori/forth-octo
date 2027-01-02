@@ -29,12 +29,17 @@ pub fn build(b: *std.Build) void {
     };
 
     const compat_tool = b.addExecutable(.{ .name = "compat", .root_module = compat_module });
-    // テープの読込みが試験時間の大半を占めるので、描画の有無だけで2つにまとめる。
+    // 試験データは $9000 からイメージの手前までに読み込むので、収まる大きさの群に分ける。群ごとに
+    // 試験イメージと起動スクリプト（tests/pc8001mkiisr/群の名前.boot）を1つずつ持つ。
     const compat_cases = addCases(b, compat_tool, "compat", &.{
         .{ "--available", "tests/compat/common.txt" },
         .{ "--available", "tests/compat/octo.txt" },
+    });
+    const core_cases = addCases(b, compat_tool, "core", &.{
         .{ "--all", "tests/core/interpreter.txt" },
         .{ "--all", "tests/core/definition.txt" },
+    });
+    const limits_cases = addCases(b, compat_tool, "limits", &.{
         .{ "--all", "tests/core/limits.txt" },
     });
     const graphics_cases = addCases(b, compat_tool, "graphics", &.{
@@ -42,6 +47,9 @@ pub fn build(b: *std.Build) void {
         .{ "--all", "tests/core/shape.txt" },
         .{ "--all", "tests/core/time.txt" },
         .{ "--all", "tests/core/sound.txt" },
+    });
+    // 描画の試験イメージだけにある HERE、C, などを使う、描画以外の試験
+    const helpers_cases = addCases(b, compat_tool, "helpers", &.{
         .{ "--all", "tests/core/forget.txt" },
     });
 
@@ -55,7 +63,10 @@ pub fn build(b: *std.Build) void {
         .{ .source = "tests/pc8001mkiisr/dictionary.asm", .output = "pc8001mkiisr/test/dictionary", .dictionary = true },
         .{ .source = "tests/pc8001mkiisr/number.asm", .output = "pc8001mkiisr/test/number", .dictionary = false },
         .{ .source = "tests/pc8001mkiisr/compat.asm", .output = "pc8001mkiisr/test/compat", .dictionary = true, .data = compat_cases },
+        .{ .source = "tests/pc8001mkiisr/compat.asm", .output = "pc8001mkiisr/test/core", .dictionary = true, .data = core_cases },
+        .{ .source = "tests/pc8001mkiisr/compat.asm", .output = "pc8001mkiisr/test/limits", .dictionary = true, .data = limits_cases },
         .{ .source = "tests/pc8001mkiisr/graphics.asm", .output = "pc8001mkiisr/test/graphics", .dictionary = true, .data = graphics_cases },
+        .{ .source = "tests/pc8001mkiisr/graphics.asm", .output = "pc8001mkiisr/test/helpers", .dictionary = true, .data = helpers_cases },
         .{ .source = "tests/pc8001mkiisr/load.asm", .output = "pc8001mkiisr/test/load", .dictionary = true },
     }) |image| test_step.dependOn(addImage(b, tools, image));
 }

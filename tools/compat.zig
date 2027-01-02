@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 //! tests/compat の書式の試験ファイルを、対象機上で実行・照合するデータに変換する。
 //! 使い方: compat 出力.bin 報告.txt [--available|--all ファイル]...
+//! 報告には、ファイルごとの実行と対象外の一覧と、出力の大きさを書く。
 //!
 //! --available は互換試験で、各ケースの最初に `: ZP . CR ;` を入力する。語の一覧
 //! （core/words.zig）にある語、数、ケースの中で定義した名前だけを使うケースを選び、残りを
@@ -244,6 +245,7 @@ pub fn main(init: std.process.Init) !void {
     }
     try data.append(arena, 0);
     std.mem.writeInt(u16, data.items[0..2], total, .little);
+    try report.print(arena, "データ: {d} バイト\n", .{data.items.len});
     try cwd.writeFile(io, .{ .sub_path = args[1], .data = data.items });
     try cwd.writeFile(io, .{ .sub_path = args[2], .data = report.items });
 }

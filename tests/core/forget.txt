@@ -1,4 +1,4 @@
-# FORGET の試験。書式は tests/core/definition.txt と同じ。描画の試験イメージで実行し、
+# FORGET の試験。書式は tests/core/definition.txt と同じ。描画の試験イメージ（helpers の群）で実行し、
 # そこだけにある HERE、C,、- も使う。Forth Octo の試験で、互換の合格数に含めない。
 # ! EMPTY は、利用者の定義とデータが1つもないことを示す。
 

@@ -1,5 +1,5 @@
-# 試験ファイル（tests/compat、tests/core の描画以外）の実行と照合。Forth Octo のルートで実行する。ROMは利用者が用意する。
-# 対象外のケースは zig-out/pc8001mkiisr/test/compat.txt に記される。
+# 互換試験（tests/compat）の実行と照合。Forth Octo のルートで実行する。ROMは利用者が用意する。
+# 実行と対象外のケースは zig-out/pc8001mkiisr/test/compat.txt に記される。
 MODEL 8001mk2sr
 MODE n80sr
 NO-DISK

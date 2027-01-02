@@ -1,5 +1,6 @@
 ; SPDX-License-Identifier: MIT
-; 試験ファイル（tests/compat、tests/core）を実行し、出力を照合する試験イメージ。
+; 試験ファイル（tests/compat、tests/core）を実行し、出力を照合する試験イメージ。試験データの群
+; （build.zig）ごとに同じイメージを作り、compat、core、limits の名前で配置する。
 ; 対話ループの文字入出力を差し替え、入力を試験データから与えて、出力を1文字ずつ比べる。
 ; ケースごとに forth_cold から始める。割り込みは製品と同じ処理で受け付けたまま進める。
 ;
