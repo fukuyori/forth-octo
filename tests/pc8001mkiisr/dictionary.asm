@@ -243,6 +243,17 @@ xt_dec:         DW next
 xt_oct:         DW next
 xt_fetch:       DW next
 xt_store:       DW next
+xt_c_fetch:     DW next
+xt_c_store:     DW next
+xt_plus_store:  DW next
+xt_inc_store:   DW next
+xt_dec_store:   DW next
+xt_zero_set:    DW next
+xt_question:    DW next
+xt_here:        DW next
+xt_comma:       DW next
+xt_c_comma:     DW next
+xt_minus:       DW next
         INCLUDE "stub.asm"
 xt_msec:        DW next
 xt_keys:        DW next
@@ -288,7 +299,7 @@ s_colon:        DB 8, "do_colon"
 s_none:         DB 3, "ZZZ"
 s_dro:          DB 3, "DRO"
 s_drops:        DB 5, "DROPS"
-s_minus:        DB 1, "-"
+s_amp:          DB 1, "&"
 s_ovex:         DB 4, "OVEX"
 s_xver:         DB 4, "XVER"
 s_low_drop:     DB 4, "drop"
@@ -386,7 +397,7 @@ t_none:
         LOOK s_none
         LOOK s_dro
         LOOK s_drops
-        LOOK s_minus
+        LOOK s_amp
         LOOK s_ovex
         LOOK s_xver
         LOOK s_empty

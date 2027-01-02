@@ -1,0 +1,335 @@
+# メモリ操作の語（C@ C! +! 1+! 1-! 0SET ?）、HERE , C, 、- の試験。書式は tests/core/definition.txt と同じ。
+# Forth Octo の試験で、互換の合格数に含めない。作業用のセルには、確保していない HERE の先を使う。
+
+
+@ MEM-BYTE-ORDER
+> 513 HERE ! HERE C@ . HERE 1 + C@ .
+= 12
+> 1 HERE C! 2 HERE 1 + C! HERE @ .
+= 513
+> -2 HERE ! HERE C@ . HERE 1 + C@ .
+= 254255
+
+@ MEM-C-STORE
+> -1 HERE ! -1 HERE 2 + ! 0 HERE 1 + C! HERE @ . HERE 2 + @ .
+= 255-1
+> -1 HERE ! -1 HERE 2 + ! 0 HERE C! HERE @ . HERE 2 + @ .
+= -256-1
+> 4660 HERE ! 86 HERE C! HERE @ .
+= 4694
+> 4660 HERE ! 4951 HERE C! HERE @ .
+= 4695
+> 0 HERE ! 0 HERE 2 + ! 511 HERE 1 + C! HERE @ . HERE 2 + @ .
+= -2560
+> 901 0 HERE C! .
+= 901
+
+@ MEM-C-FETCH
+> -1 HERE ! HERE C@ .
+= 255
+> -32768 HERE ! HERE C@ . HERE 1 + C@ .
+= 0128
+> 901 HERE C@ . .
+= 0901
+
+@ MEM-PLUS-STORE
+> 32767 HERE ! 1 HERE +! HERE @ .
+= -32768
+> 255 HERE ! 1 HERE +! HERE @ .
+= 256
+> 0 HERE ! -1 HERE +! HERE @ .
+= -1
+> -1 HERE ! 1 HERE +! HERE @ .
+= 0
+> 100 HERE ! -30 HERE +! HERE @ .
+= 70
+> 1000 HERE ! 1000 HERE +! HERE @ .
+= 2000
+> -32768 HERE ! -1 HERE +! HERE @ .
+= 32767
+> 20000 HERE ! 20000 HERE +! HERE @ .
+= -25536
+> 256 HERE ! -1 HERE +! HERE @ .
+= 255
+> -1 HERE ! 7 HERE 2 + ! 1 HERE +! HERE @ . HERE 2 + @ .
+= 07
+> 7 HERE ! -1 HERE 2 + ! 1 HERE 2 + +! HERE @ . HERE 2 + @ .
+= 70
+> 901 5 HERE ! 3 HERE +! . HERE @ .
+= 9018
+
+@ MEM-INC
+> 32767 HERE ! HERE 1+! HERE @ .
+= -32768
+> 255 HERE ! HERE 1+! HERE @ .
+= 256
+> -1 HERE ! HERE 1+! HERE @ .
+= 0
+> 0 HERE ! HERE 1+! HERE @ .
+= 1
+> -32768 HERE ! HERE 1+! HERE @ .
+= -32767
+> 511 HERE ! HERE 1+! HERE @ .
+= 512
+> -1 HERE ! 7 HERE 2 + ! HERE 1+! HERE @ . HERE 2 + @ .
+= 07
+> 901 HERE 1+! . HERE @ .
+= 9011
+
+@ MEM-DEC
+> 0 HERE ! HERE 1-! HERE @ .
+= -1
+> 256 HERE ! HERE 1-! HERE @ .
+= 255
+> -32768 HERE ! HERE 1-! HERE @ .
+= 32767
+> 1 HERE ! HERE 1-! HERE @ .
+= 0
+> 32767 HERE ! HERE 1-! HERE @ .
+= 32766
+> -1 HERE ! HERE 1-! HERE @ .
+= -2
+> 0 HERE ! 7 HERE 2 + ! HERE 1-! HERE @ . HERE 2 + @ .
+= -17
+> 901 HERE 1-! . HERE @ .
+= 901-2
+
+@ MEM-0SET
+> -1 HERE ! -1 HERE 2 + ! HERE 0SET HERE @ . HERE 2 + @ .
+= 0-1
+> -1 HERE ! -1 HERE 2 + ! HERE 2 + 0SET HERE @ . HERE 2 + @ .
+= -10
+> -1 HERE ! -1 HERE 2 + ! HERE 1 + 0SET HERE @ . HERE 2 + @ .
+= 255-256
+> 901 HERE 0SET .
+= 901
+
+@ MEM-QUESTION
+> 513 HERE ! HERE ?
+= 513
+> -1 HERE ! HERE ?
+= -1
+> 0 HERE ! HERE ?
+= 0
+> 255 HERE ! HEX HERE ? DEC
+= 00FF
+> -1 HERE ! HEX HERE ? OCT HERE ? DEC
+= FFFF177777
+> 255 HERE ! OCT HERE ? DEC
+= 000377
+> -5 HERE ! 2 BASE ! HERE ? DEC
+= -101
+> 35 HERE ! 36 BASE ! HERE ? DEC
+= Z
+> -8 HERE ! 7 BASE ! HERE ? DEC
+= -11
+> 255 HERE ! 272 BASE ! HERE ? DEC
+= 255
+> 7 HERE ! 901 HERE ? .
+= 7901
+> 513 HERE ! 0 HERE 2 + ! HERE 1 + ?
+= 2
+
+@ MEM-COMMA
+> HERE 513 , HERE SWAP - .
+= 2
+> HERE 513 , DUP @ . DUP C@ . 1 + C@ .
+= 51312
+> HERE 1 , 2 , 3 , DUP @ . DUP 2 + @ . DUP 4 + @ . HERE SWAP - .
+= 1236
+> HERE -1 , @ .
+= -1
+> -1 HERE 2 + ! HERE 7 , 2 + @ .
+= -1
+> 901 HERE 5 , DROP .
+= 901
+
+@ MEM-C-COMMA
+> HERE 7 C, HERE SWAP - .
+= 1
+> 0 HERE ! HERE 4951 C, @ .
+= 87
+> -1 HERE ! HERE 258 C, @ .
+= -254
+> HERE 1 C, 2 C, 3 C, DUP C@ . DUP 1 + C@ . DUP 2 + C@ . HERE SWAP - .
+= 1233
+> HERE 1 C, 513 , HERE SWAP - .
+= 3
+> HERE 9 C, 513 , DUP C@ . 1 + @ .
+= 9513
+> 901 5 C, .
+= 901
+
+@ MEM-IN-DEFINITION
+> : ZA 5 , ; : ZB 7 C, ;
+> HERE ZA DUP @ . HERE SWAP - .
+= 52
+> HERE ZB DUP C@ . HERE SWAP - .
+= 71
+> : ZC HERE @ ; : ZD HERE ! ; : ZE HERE 1+! HERE ? ; : ZF HERE C@ HERE 1 + C@ - ;
+> 321 ZD ZC .
+= 321
+> ZE
+= 322
+> ZF .
+= 65
+
+@ MEM-MINUS
+> 5 3 - .
+= 2
+> 3 5 - .
+= -2
+> -32768 1 - .
+= 32767
+> 32767 -1 - .
+= -32768
+> 0 0 - .
+= 0
+> 0 1 - .
+= -1
+> 0 -32768 - .
+= -32768
+> 100 -100 - .
+= 200
+> -1 -1 - .
+= 0
+> -32768 -32768 - .
+= 0
+> 32767 -32768 - .
+= -1
+> 901 9 4 - . .
+= 5901
+
+@ MEM-UNDERFLOW
+! MARK
+> C@
+=  STACK UNDER FLOW ! 
+> C!
+=  STACK UNDER FLOW ! 
+> 1 C!
+=  STACK UNDER FLOW ! 
+> +!
+=  STACK UNDER FLOW ! 
+> 1 +!
+=  STACK UNDER FLOW ! 
+> 1+!
+=  STACK UNDER FLOW ! 
+> 1-!
+=  STACK UNDER FLOW ! 
+> 0SET
+=  STACK UNDER FLOW ! 
+> ?
+=  STACK UNDER FLOW ! 
+> ,
+=  STACK UNDER FLOW ! 
+> C,
+=  STACK UNDER FLOW ! 
+> -
+=  STACK UNDER FLOW ! 
+> 1 -
+=  STACK UNDER FLOW ! 
+! SAME
+! EMPTY
+> 5 .
+= 5
+
+@ MEM-UNDERFLOW-KEEP
+> 0 HERE ! HERE C!
+=  STACK UNDER FLOW ! 
+> HERE @ .
+= 0
+> 0 HERE ! HERE +!
+=  STACK UNDER FLOW ! 
+> HERE @ .
+= 0
+> 0 HERE ! HERE !
+=  STACK UNDER FLOW ! 
+> HERE @ .
+= 0
+> -1 HERE ! HERE C!
+=  STACK UNDER FLOW ! 
+> HERE @ .
+= -1
+> -1 HERE ! HERE +!
+=  STACK UNDER FLOW ! 
+> HERE @ .
+= -1
+> -1 HERE ! HERE !
+=  STACK UNDER FLOW ! 
+> HERE @ .
+= -1
+> 5 HERE ! HERE C!
+=  STACK UNDER FLOW ! 
+> HERE @ .
+= 5
+> 5 HERE ! HERE +!
+=  STACK UNDER FLOW ! 
+> HERE @ .
+= 5
+> 5 HERE ! HERE !
+=  STACK UNDER FLOW ! 
+> HERE @ .
+= 5
+
+@ MEM-FULL-CELL
+! FREE 2
+> HERE 513 , @ .
+= 513
+! LEFT 0
+! MARK
+> 901 8 ,
+=  DICTIONARY FULL ! 
+! SAME
+> .
+=  STACK UNDER FLOW ! 
+> 8 C,
+=  DICTIONARY FULL ! 
+! SAME
+> 5 .
+= 5
+
+@ MEM-FULL-BYTE
+! FREE 1
+! MARK
+> 8 ,
+=  DICTIONARY FULL ! 
+! SAME
+! LEFT 1
+> HERE 7 C, C@ .
+= 7
+! LEFT 0
+> 901 8 C,
+=  DICTIONARY FULL ! 
+! LEFT 0
+> .
+=  STACK UNDER FLOW ! 
+
+@ MEM-FULL-3
+! FREE 3
+> 1 , 2 C,
+! LEFT 0
+> 3 C,
+=  DICTIONARY FULL ! 
+! FREE 3
+> 1 C, 2 ,
+! LEFT 0
+> 3 ,
+=  DICTIONARY FULL ! 
+! FREE 3
+> 1 , 2 ,
+=  DICTIONARY FULL ! 
+! LEFT 1
+
+@ MEM-FULL-DEFINITION
+! FREE 40
+> : ZA 1 , ; : ZB 2 C, ;
+! FREE 0
+! MARK
+> ZA
+=  DICTIONARY FULL ! 
+! SAME
+> ZB
+=  DICTIONARY FULL ! 
+! SAME
+> 5 .
+= 5

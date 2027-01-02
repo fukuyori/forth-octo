@@ -49,3 +49,106 @@ code_store:
         inc hl
         ld (hl), d
         jp next
+
+; C@ ( 番地 -- b ) 1バイトを読む。上位バイトは0
+xt_c_fetch:     DW code_c_fetch
+code_c_fetch:
+        pop hl
+        ld l, (hl)
+        ld h, 0
+        push hl
+        jp next
+
+; C! ( b 番地 -- ) 下位バイトを1バイトに書く
+xt_c_store:     DW code_c_store
+code_c_store:
+        pop hl
+        pop de
+        ld (hl), e
+        jp next
+
+; 1+! 1-! ( 番地 -- ) セルに1を加える、引く
+xt_inc_store:   DW code_inc_store
+code_inc_store:
+        ld de, 1
+        jr add_to_cell
+
+xt_dec_store:   DW code_dec_store
+code_dec_store:
+        ld de, -1
+add_to_cell:
+        pop hl
+        jr add_cell
+
+; +! ( n 番地 -- ) セルに加える。16ビットで折り返す
+xt_plus_store:  DW code_plus_store
+code_plus_store:
+        pop hl
+        pop de
+add_cell:
+        ld a, (hl)
+        add a, e
+        ld (hl), a
+        inc hl
+        ld a, (hl)
+        adc a, d
+        ld (hl), a
+        jp next
+
+; 0SET ( 番地 -- ) セルを0にする
+xt_zero_set:    DW code_zero_set
+code_zero_set:
+        pop hl
+        xor a
+        ld (hl), a
+        inc hl
+        ld (hl), a
+        jp next
+
+; ? ( 番地 -- ) セルを . と同じ形で表示する
+xt_question:    DW code_question
+code_question:
+        pop hl
+        ld a, (hl)
+        inc hl
+        ld h, (hl)
+        ld l, a
+        push hl
+        jp code_dot
+
+; HERE ( -- 番地 ) 空き領域の先頭
+xt_here:        DW code_here
+code_here:
+        ld hl, (dict_here)
+        push hl
+        jp next
+
+; , ( n -- ) 空き領域に1セル書いて進める。入らなければ辞書の満杯のエラーにする
+xt_comma:       DW code_comma
+code_comma:
+        pop hl
+        call dict_append
+        jp c, dictionary_full
+        jp next
+
+; C, ( b -- ) 空き領域に下位バイトを1バイト書いて進める。入らなければ同じエラーにする
+xt_c_comma:     DW code_c_comma
+code_c_comma:
+        pop de
+        push bc
+        ld bc, 1
+        call dict_allot
+        pop bc
+        jp c, dictionary_full
+        ld (hl), e
+        jp next
+
+; - ( a b -- a-b ) 16ビットで折り返す
+xt_minus:       DW code_minus
+code_minus:
+        pop de
+        pop hl
+        or a
+        sbc hl, de
+        push hl
+        jp next

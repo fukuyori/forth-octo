@@ -1,5 +1,5 @@
 # 描画の語の試験。書式は tests/core/definition.txt と同じ。API- の期待値は
-# docs/graphics-sound-api.ja.md による。HERE、C, 、- は試験イメージだけに置く語。
+# docs/graphics-sound-api.ja.md による。
 
 @ API-01
 > 0 CAP . 9999 CAP .

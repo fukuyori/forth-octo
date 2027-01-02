@@ -54,10 +54,10 @@
 = 25600
 = 5120
 
+# - だけの語は引き算になる。数でないことは number の試験イメージで調べる
 @ NOT-MINUS
 > -
-=
-= -  ?
+=  STACK UNDER FLOW ! 
 
 @ NOT-SUFFIX
 > 12A

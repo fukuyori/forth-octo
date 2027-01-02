@@ -9,47 +9,14 @@ add_helpers:
         ld (dict_latest), hl
         ret
 
-helper_first:   DW 0, xt_here
-        DB 0, 4, "HERE"
-helper_c:       DW helper_first, xt_c_comma
-        DB 1 << DICT_NEEDS_SHIFT, 2, "C,"
-helper_minus:   DW helper_c, xt_minus
-        DB 2 << DICT_NEEDS_SHIFT, 1, "-"
-helper_less:    DW helper_minus, xt_less
+helper_first:   DW 0, xt_less
         DB 2 << DICT_NEEDS_SHIFT, 1, "<"
-helper_spin:    DW helper_less, xt_spin
+helper_spin:    DW helper_first, xt_spin
         DB 1 << DICT_NEEDS_SHIFT, 4, "SPIN"
 helper_ssg:     DW helper_spin, xt_ssg
         DB 1 << DICT_NEEDS_SHIFT, 3, "SSG"
 helper_last:    DW helper_ssg, xt_frame
         DB 1 << DICT_NEEDS_SHIFT, 5, "FRAME"
-
-; HERE ( -- 番地 )
-xt_here:        DW code_here
-code_here:
-        ld hl, (dict_here)
-        push hl
-        jp next
-
-; C, ( c -- )
-xt_c_comma:     DW code_c_comma
-code_c_comma:
-        pop de
-        ld hl, (dict_here)
-        ld (hl), e
-        inc hl
-        ld (dict_here), hl
-        jp next
-
-; - ( a b -- a-b )
-xt_minus:       DW code_minus
-code_minus:
-        pop de
-        pop hl
-        or a
-        sbc hl, de
-        push hl
-        jp next
 
 ; < ( a b -- f ) 符号付きで比べ、真なら1
 xt_less:        DW code_less

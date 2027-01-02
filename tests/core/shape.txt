@@ -1,5 +1,4 @@
-# 図形の定義と切取り、引数の不足の試験。書式は tests/core/definition.txt と同じ。HERE、C, 、- は試験イメージ
-# だけに置く語。
+# 図形の定義と切取り、引数の不足の試験。書式は tests/core/definition.txt と同じ。
 
 @ PUT-CLIP
 > HERE 1 C, 2 C, 3 C, 4 C, 5 C, 6 C, 3 2 SHAPE ZS

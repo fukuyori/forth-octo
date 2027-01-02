@@ -51,9 +51,12 @@ pub fn build(b: *std.Build) void {
         .{ "--all", "tests/core/time.txt" },
         .{ "--all", "tests/core/sound.txt" },
     });
-    // 描画の試験イメージだけにある HERE、C, などを使う、描画以外の試験
+    // 描画の語も使う、描画以外の試験
     const helpers_cases = addCases(b, compat_tool, "helpers", &.{
         .{ "--all", "tests/core/forget.txt" },
+    });
+    const memory_cases = addCases(b, compat_tool, "memory", &.{
+        .{ "--all", "tests/core/memory.txt" },
     });
 
     const test_step = b.step("test", "ROM不要の公開試験（初期辞書、配置、CMT生成の検査）");
@@ -69,6 +72,7 @@ pub fn build(b: *std.Build) void {
         .{ .source = "tests/pc8001mkiisr/compat.asm", .output = "pc8001mkiisr/test/core", .dictionary = true, .data = core_cases },
         .{ .source = "tests/pc8001mkiisr/compat.asm", .output = "pc8001mkiisr/test/limits", .dictionary = true, .data = limits_cases },
         .{ .source = "tests/pc8001mkiisr/compat.asm", .output = "pc8001mkiisr/test/base", .dictionary = true, .data = base_cases },
+        .{ .source = "tests/pc8001mkiisr/compat.asm", .output = "pc8001mkiisr/test/memory", .dictionary = true, .data = memory_cases },
         .{ .source = "tests/pc8001mkiisr/graphics.asm", .output = "pc8001mkiisr/test/graphics", .dictionary = true, .data = graphics_cases },
         .{ .source = "tests/pc8001mkiisr/graphics.asm", .output = "pc8001mkiisr/test/helpers", .dictionary = true, .data = helpers_cases },
         .{ .source = "tests/pc8001mkiisr/load.asm", .output = "pc8001mkiisr/test/load", .dictionary = true },

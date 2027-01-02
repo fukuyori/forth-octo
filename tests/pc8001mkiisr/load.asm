@@ -465,20 +465,6 @@ art_m:
 
 ; 製品にまだない語
 
-; +! ( n 番地 -- )
-xt_plus_store:  DW code_plus_store
-code_plus_store:
-        pop hl
-        pop de
-        ld a, (hl)
-        add a, e
-        ld (hl), a
-        inc hl
-        ld a, (hl)
-        adc a, d
-        ld (hl), a
-        jp next
-
 ; AND ( a b -- n )
 xt_and:         DW code_and
 code_and:
