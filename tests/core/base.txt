@@ -1,0 +1,425 @@
+# 基数（BASE HEX DEC OCT）と、基数別の . の表示、@ と ! の試験。書式は tests/compat/common.txt と同じ。
+# Forth Octo の試験で、互換の合格数に含めない。ケースは起動から始まるので、始めは10進。
+# 16進は符号なしで4桁、8進は符号なしで6桁に0で埋める。ほかの基数は符号付きで桁を埋めない。
+# BASE のセルの値が 2～36 の外なら、セルを書き換えずに10進として扱う。
+
+
+@ BASE-HEX-PRINT
+> DEC 0 HEX .
+= 0000
+> DEC 255 HEX .
+= 00FF
+> DEC 32767 HEX .
+= 7FFF
+> DEC -32768 HEX .
+= 8000
+> DEC 65535 HEX .
+= FFFF
+> DEC -1 HEX .
+= FFFF
+> DEC 4096 HEX .
+= 1000
+> DEC -32767 HEX .
+= 8001
+
+@ BASE-HEX-INPUT
+> HEX 7FFF DEC .
+= 32767
+> HEX 8000 DEC .
+= -32768
+> HEX FFFF DEC .
+= -1
+> HEX 10000 DEC .
+= 0
+> HEX 1ABCD .
+= ABCD
+> 0 . A . 10 .
+= 0000000A0010
+> G
+=
+= G  ?
+> ff
+=
+= ff  ?
+> DEC 10 .
+= 10
+
+@ BASE-OCT-PRINT
+> DEC 0 OCT .
+= 000000
+> DEC 255 OCT .
+= 000377
+> DEC 8 OCT .
+= 000010
+> DEC 32767 OCT .
+= 077777
+> DEC -32768 OCT .
+= 100000
+> DEC 65535 OCT .
+= 177777
+> DEC -1 OCT .
+= 177777
+> DEC -32767 OCT .
+= 100001
+
+@ BASE-OCT-INPUT
+> OCT 77777 DEC .
+= 32767
+> OCT 100000 DEC .
+= -32768
+> OCT 177777 DEC .
+= -1
+> OCT 200000 DEC .
+= 0
+> OCT 7 . 10 .
+= 000007000010
+> 8
+=
+= 8  ?
+> 18
+=
+= 18  ?
+> DEC 18 .
+= 18
+
+@ BASE-MINUS
+> HEX -1 DEC .
+= -1
+> HEX -1 .
+= FFFF
+> HEX -FF DEC .
+= -255
+> HEX -8000 DEC .
+= -32768
+> HEX -7FFF .
+= 8001
+> OCT -1 DEC .
+= -1
+> OCT -1 .
+= 177777
+> OCT -17 DEC .
+= -15
+> OCT -100000 .
+= 100000
+> HEX -
+=
+= -  ?
+> -G
+=
+= -G  ?
+> --1
+=
+= --1  ?
+> DEC -10 .
+= -10
+
+@ BASE-2
+> 2 BASE ! 1010 DEC .
+= 10
+> 5 2 BASE ! .
+= 101
+> DEC -5 2 BASE ! .
+= -101
+> DEC 0 2 BASE ! .
+= 0
+> DEC 32767 2 BASE ! .
+= 111111111111111
+> DEC -32768 2 BASE ! .
+= -1000000000000000
+> DEC 65535 2 BASE ! .
+= -1
+> -101 DEC .
+= -5
+> 2 BASE ! 1111111111111111 DEC .
+= -1
+> 2 BASE ! 2
+=
+= 2  ?
+> 11 DEC .
+= 3
+> BASE @ .
+= 10
+
+@ BASE-36
+> 36 BASE ! ZZ DEC .
+= 1295
+> 35 36 BASE ! .
+= Z
+> DEC 1295 36 BASE ! .
+= ZZ
+> DEC -36 36 BASE ! .
+= -10
+> DEC 0 36 BASE ! .
+= 0
+> DEC 32767 36 BASE ! .
+= PA7
+> DEC -32768 36 BASE ! .
+= -PA8
+> DEC 65535 36 BASE ! .
+= -1
+> -Z DEC .
+= -35
+> 36 BASE ! [
+=
+= [  ?
+> z
+=
+= z  ?
+> 10 DEC .
+= 36
+
+@ BASE-7
+> 7 BASE ! 66 DEC .
+= 48
+> 48 7 BASE ! .
+= 66
+> DEC -8 7 BASE ! .
+= -11
+> DEC 0 7 BASE ! .
+= 0
+> DEC 32767 7 BASE ! .
+= 164350
+> DEC -32768 7 BASE ! .
+= -164351
+> DEC 65535 7 BASE ! .
+= -1
+> -66 DEC .
+= -48
+> 7 BASE ! 7
+=
+= 7  ?
+> 10 DEC .
+= 7
+
+@ BASE-OUTSIDE-0
+> 0 BASE ! 255 . -255 .
+= 255-255
+> 32767 . -32768 . 65535 . 0 .
+= 32767-32768-10
+> 10 . -10 .
+= 10-10
+> FF
+=
+= FF  ?
+> 1Z
+=
+= 1Z  ?
+> BASE @ .
+= 0
+> HEX 10 DEC .
+= 16
+
+@ BASE-OUTSIDE-1
+> 1 BASE ! 255 . -255 .
+= 255-255
+> 32767 . -32768 . 65535 . 0 .
+= 32767-32768-10
+> 10 . -10 .
+= 10-10
+> FF
+=
+= FF  ?
+> 1Z
+=
+= 1Z  ?
+> BASE @ .
+= 1
+> HEX 10 DEC .
+= 16
+
+@ BASE-OUTSIDE-37
+> 37 BASE ! 255 . -255 .
+= 255-255
+> 32767 . -32768 . 65535 . 0 .
+= 32767-32768-10
+> 10 . -10 .
+= 10-10
+> FF
+=
+= FF  ?
+> 1Z
+=
+= 1Z  ?
+> BASE @ .
+= 37
+> HEX 10 DEC .
+= 16
+
+@ BASE-OUTSIDE-272
+> 272 BASE ! 255 . -255 .
+= 255-255
+> 32767 . -32768 . 65535 . 0 .
+= 32767-32768-10
+> 10 . -10 .
+= 10-10
+> FF
+=
+= FF  ?
+> 1Z
+=
+= 1Z  ?
+> BASE @ .
+= 272
+> HEX 10 DEC .
+= 16
+
+@ BASE-OUTSIDE-MINUS
+> -1 BASE ! 255 . -255 .
+= 255-255
+> 32767 . -32768 . 65535 . 0 .
+= 32767-32768-10
+> 10 . -10 .
+= 10-10
+> FF
+=
+= FF  ?
+> 1Z
+=
+= 1Z  ?
+> BASE @ .
+= -1
+> HEX 10 DEC .
+= 16
+
+@ BASE-OUTSIDE-256
+> 256 BASE ! 255 . -255 .
+= 255-255
+> 32767 . -32768 . 65535 . 0 .
+= 32767-32768-10
+> 10 . -10 .
+= 10-10
+> FF
+=
+= FF  ?
+> 1Z
+=
+= 1Z  ?
+> BASE @ .
+= 256
+> HEX 10 DEC .
+= 16
+
+@ BASE-OUTSIDE-HIGH
+> -32752 BASE ! 255 . -255 .
+= 255-255
+> 32767 . -32768 . 65535 . 0 .
+= 32767-32768-10
+> 10 . -10 .
+= 10-10
+> FF
+=
+= FF  ?
+> 1Z
+=
+= 1Z  ?
+> BASE @ .
+= -32752
+> HEX 10 DEC .
+= 16
+
+@ BASE-BOUNDS
+> 2 BASE ! 11 DEC .
+= 3
+> 3 BASE ! 12 DEC .
+= 5
+> 36 BASE ! Z DEC .
+= 35
+> 35 BASE ! Y DEC .
+= 34
+> 35 BASE ! Z
+=
+= Z  ?
+> DEC 255 16 BASE ! .
+= 00FF
+> DEC 255 8 BASE ! .
+= 000377
+> DEC 255 15 BASE ! .
+= 120
+> DEC 255 17 BASE ! .
+= F0
+> DEC 255 9 BASE ! .
+= 313
+> DEC -255 15 BASE ! .
+= -120
+> DEC 255 10 BASE ! .
+= 255
+
+@ BASE-FETCH-STORE
+> BASE @ .
+= 10
+> HEX BASE @ DEC .
+= 16
+> OCT BASE @ DEC .
+= 8
+> DEC BASE @ .
+= 10
+> 7 16 BASE ! .
+= 0007
+> DEC 4660 BASE ! BASE @ .
+= 4660
+> HEX BASE @ BASE @ DEC . .
+= 1616
+> @
+=  STACK UNDER FLOW ! 
+> !
+=  STACK UNDER FLOW ! 
+> BASE !
+=  STACK UNDER FLOW ! 
+> BASE @ .
+= 10
+
+@ BASE-COMPILE
+> HEX : ZA 10 ; DEC ZA .
+= 16
+> : ZB HEX ; : ZC DEC ;
+> : ZD 10 ; ZD .
+= 10
+> ZB ZD .
+= 000A
+> 10 ZC .
+= 16
+> : ZE HEX 10 DEC ; ZE .
+= 10
+> HEX : ZF DEC 10 ; ZF .
+= 16
+> OCT : ZG -17 FF ;
+=
+= FF  ?
+> 17 DEC .
+= 15
+> : ZH BASE @ ; HEX ZH DEC .
+= 16
+> : ZI 2 BASE ! ; ZI 101 DEC .
+= 5
+
+@ BASE-ERROR
+> HEX ZZZ
+=
+= ZZZ  ?
+> 10 DEC .
+= 16
+> HEX .
+=  STACK UNDER FLOW ! 
+> 10 DEC .
+= 16
+> OCT :
+= COMPILE MODE ERROR !! 
+> 10 DEC .
+= 8
+> 7 BASE ! 9
+=
+= 9  ?
+> 10 DEC .
+= 7
+> BASE @ .
+= 10
+
+@ BASE-COLD-1
+> HEX 10 .
+= 0010
+
+@ BASE-COLD-2
+> 10 .
+= 10
+> BASE @ .
+= 10

@@ -1,8 +1,22 @@
 ; SPDX-License-Identifier: MIT
-; 数の読取りと表示。基数は変数 base の下位バイトで決まる（2～36）。
+; 数の読取りと表示。基数は変数 base のセルで決まる。値が 2～36 の外なら10進として扱う。
 ; 文字の出力には platform の con_emit を使う。con_emit は BC、DE、HL、IX を保つこと。
 
 base:           DW 10
+
+; 読取りと表示に使う基数を A に返す。base のセルは書き換えない。ほかのレジスタを保つ。
+radix:
+        ld a, (base + 1)
+        or a
+        jr nz, .decimal
+        ld a, (base)
+        cp 2
+        jr c, .decimal
+        cp 36 + 1
+        ret c
+.decimal:
+        ld a, 10
+        ret
 
 ; DE の番地から A 文字（1以上）を、先頭に - を許す数として読む。範囲を超えた数は
 ; 下位16ビットを使う。数なら HL に値を返し、C=0。数でなければ C=1。
@@ -25,7 +39,7 @@ parse_number:
         push de
         ex de, hl                               ; HL＝HL×基数
         ld hl, 0
-        ld a, (base)
+        call radix
         ld b, 8
 .multiply:
         add hl, hl
@@ -46,7 +60,7 @@ parse_number:
         add a, 10
 .digit:
         ld c, a
-        ld a, (base)
+        call radix
         dec a
         cp c
         jr c, .bad
@@ -73,27 +87,40 @@ negate:                                         ; HL の符号を反転する。
         or a
         ret
 
-; . ( n -- ) 前後に空白を付けず、符号付きで表示する
+; . ( n -- ) 前後に空白を付けずに表示する。16進は符号なしで4桁、8進は符号なしで6桁に
+; 0で埋める。ほかの基数は符号付きで、桁を埋めない
 xt_dot:         DW code_dot
 code_dot:
         pop hl
         push bc
+        call radix
+        ld b, 4
+        cp 16
+        jr z, .print
+        ld b, 6
+        cp 8
+        jr z, .print
+        ld b, 1
         bit 7, h
-        jr z, .positive
+        jr z, .print
         ld a, '-'
         call con_emit
         call negate
-.positive:
-        call print_unsigned
+.print:
+        call print_padded
         pop bc
         jp next
 
 ; HL を符号なしで表示する。AF、BC、DE、HL を壊す。
 print_unsigned:
+        ld b, 1
+; HL を符号なしで、B 桁（1以上）に満たなければ0で埋めて表示する。AF、BC、DE、HL を壊す。
+print_padded:
+        call radix
+        ld c, a
         ld de, digits_end
 .digit:
-        ld a, (base)
-        ld c, a
+        push bc
         xor a                                   ; HL÷基数。商は HL、余りは A
         ld b, 16
 .divide:
@@ -105,6 +132,7 @@ print_unsigned:
         inc l
 .no_subtract:
         djnz .divide
+        pop bc
         add a, '0'
         cp '9' + 1
         jr c, .store
@@ -112,6 +140,8 @@ print_unsigned:
 .store:
         dec de
         ld (de), a
+        djnz .digit                             ; 桁数に満たない間は続ける
+        inc b
         ld a, h
         or l
         jr nz, .digit

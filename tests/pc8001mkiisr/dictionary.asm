@@ -218,8 +218,8 @@ code_difference:
         jp next
 
 ; ( -- n ) 直後のセルが示す番地のセルを読む
-xt_fetch:       DW code_fetch
-code_fetch:
+xt_read:        DW code_read
+code_read:
         call inline_cell
         ld e, (hl)
         inc hl
@@ -237,6 +237,12 @@ xt_cr:          DW next
 xt_colon:       DW next
 xt_semicolon:   DW next
 xt_forget:      DW next
+xt_base:        DW next
+xt_hex:         DW next
+xt_dec:         DW next
+xt_oct:         DW next
+xt_fetch:       DW next
+xt_store:       DW next
         INCLUDE "stub.asm"
 xt_msec:        DW next
 xt_keys:        DW next
@@ -584,10 +590,10 @@ t_create:
         LOOK s_e                                ; dict_link までは見えない
         DW xt_cell, $1234, xt_out, xt_link
         LOOK s_f
-        DW xt_fetch, DICT_BASE, xt_fetch, dict_initial, xt_difference, xt_out
-        DW xt_fetch, DICT_BASE + DICT_XT, xt_out
-        DW xt_fetch, DICT_BASE + DICT_INFO, xt_out, xt_fetch, DICT_BASE + DICT_NAME, xt_out, xt_fetch, DICT_BASE + 9, xt_out
-        DW xt_fetch, DICT_BASE + 11, xt_out, xt_undo, xt_state, xt_end
+        DW xt_read, DICT_BASE, xt_read, dict_initial, xt_difference, xt_out
+        DW xt_read, DICT_BASE + DICT_XT, xt_out
+        DW xt_read, DICT_BASE + DICT_INFO, xt_out, xt_read, DICT_BASE + DICT_NAME, xt_out, xt_read, DICT_BASE + 9, xt_out
+        DW xt_read, DICT_BASE + 11, xt_out, xt_undo, xt_state, xt_end
 
 t_discard:
         DW xt_create, s_one, xt_out, xt_cell, 1, xt_out, xt_discard
@@ -597,15 +603,15 @@ t_discard:
 ; 上限を越える場合を先に行い、何も書かれていないことを調べる
 t_limit:
         DW xt_set_here, DICT_LIMIT - 10, xt_create, s_e, xt_out, xt_state
-        DW xt_fetch, DICT_LIMIT - 10, xt_out, xt_fetch, DICT_LIMIT - 2, xt_out
+        DW xt_read, DICT_LIMIT - 10, xt_out, xt_read, DICT_LIMIT - 2, xt_out
         DW xt_set_here, DICT_LIMIT - 1, xt_cell, $5555, xt_out, xt_state
         DW xt_set_here, DICT_LIMIT, xt_cell, $5555, xt_out, xt_state
-        DW xt_fetch, DICT_LIMIT - 2, xt_out
+        DW xt_read, DICT_LIMIT - 2, xt_out
         DW xt_set_here, DICT_LIMIT - 11, xt_create, s_e, xt_out, xt_state, xt_discard
         DW xt_set_here, DICT_LIMIT - 6, xt_create, s_one, xt_out
         DW xt_set_here, DICT_LIMIT - 7, xt_create, s_one, xt_out
         DW xt_set_here, DICT_LIMIT - 2, xt_cell, $1234, xt_out, xt_state
-        DW xt_fetch, DICT_LIMIT - 2, xt_out, xt_set_here, DICT_BASE, xt_end
+        DW xt_read, DICT_LIMIT - 2, xt_out, xt_set_here, DICT_BASE, xt_end
 
 t_last:
         LOOK s_drop

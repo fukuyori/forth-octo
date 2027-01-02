@@ -465,26 +465,6 @@ art_m:
 
 ; 製品にまだない語
 
-; @ ( 番地 -- n )
-xt_fetch:       DW code_fetch
-code_fetch:
-        pop hl
-        ld e, (hl)
-        inc hl
-        ld d, (hl)
-        push de
-        jp next
-
-; ! ( n 番地 -- )
-xt_store:       DW code_store
-code_store:
-        pop hl
-        pop de
-        ld (hl), e
-        inc hl
-        ld (hl), d
-        jp next
-
 ; +! ( n 番地 -- )
 xt_plus_store:  DW code_plus_store
 code_plus_store:

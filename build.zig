@@ -42,6 +42,9 @@ pub fn build(b: *std.Build) void {
     const limits_cases = addCases(b, compat_tool, "limits", &.{
         .{ "--all", "tests/core/limits.txt" },
     });
+    const base_cases = addCases(b, compat_tool, "base", &.{
+        .{ "--all", "tests/core/base.txt" },
+    });
     const graphics_cases = addCases(b, compat_tool, "graphics", &.{
         .{ "--all", "tests/core/graphics.txt" },
         .{ "--all", "tests/core/shape.txt" },
@@ -65,6 +68,7 @@ pub fn build(b: *std.Build) void {
         .{ .source = "tests/pc8001mkiisr/compat.asm", .output = "pc8001mkiisr/test/compat", .dictionary = true, .data = compat_cases },
         .{ .source = "tests/pc8001mkiisr/compat.asm", .output = "pc8001mkiisr/test/core", .dictionary = true, .data = core_cases },
         .{ .source = "tests/pc8001mkiisr/compat.asm", .output = "pc8001mkiisr/test/limits", .dictionary = true, .data = limits_cases },
+        .{ .source = "tests/pc8001mkiisr/compat.asm", .output = "pc8001mkiisr/test/base", .dictionary = true, .data = base_cases },
         .{ .source = "tests/pc8001mkiisr/graphics.asm", .output = "pc8001mkiisr/test/graphics", .dictionary = true, .data = graphics_cases },
         .{ .source = "tests/pc8001mkiisr/graphics.asm", .output = "pc8001mkiisr/test/helpers", .dictionary = true, .data = helpers_cases },
         .{ .source = "tests/pc8001mkiisr/load.asm", .output = "pc8001mkiisr/test/load", .dictionary = true },

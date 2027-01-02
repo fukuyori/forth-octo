@@ -25,6 +25,12 @@ pub const words = [_]Word{
     .{ .name = ":", .xt = "xt_colon" },
     .{ .name = ";", .xt = "xt_semicolon", .immediate = true },
     .{ .name = "FORGET", .xt = "xt_forget" },
+    .{ .name = "BASE", .xt = "xt_base" },
+    .{ .name = "HEX", .xt = "xt_hex" },
+    .{ .name = "DEC", .xt = "xt_dec" },
+    .{ .name = "OCT", .xt = "xt_oct" },
+    .{ .name = "@", .xt = "xt_fetch", .needs = 1 },
+    .{ .name = "!", .xt = "xt_store", .needs = 2 },
     // docs/graphics-sound-api.ja.md の語
     .{ .name = "CAP", .xt = "xt_cap", .needs = 1 },
     .{ .name = "GOPEN", .xt = "xt_gopen" },

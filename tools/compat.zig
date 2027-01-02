@@ -5,7 +5,8 @@
 //!
 //! --available は互換試験で、各ケースの最初に `: ZP . CR ;` を入力する。語の一覧
 //! （core/words.zig）にある語、数、ケースの中で定義した名前だけを使うケースを選び、残りを
-//! 対象外として数える。未定義と表示されることを期待する語は、あってもよい。
+//! 対象外として数える。未定義と表示されることを期待する語は、あってもよい。数は、対話で
+//! 実行した HEX、DEC、OCT の基数で判定する。
 //! --all は Forth Octo だけの試験で、全ケースをそのまま実行する。次の行も使える。
 //!   ! FREE n   辞書の空きを n バイトにする
 //!   ! LEFT n   辞書の空きが n バイトであることを調べる
@@ -134,6 +135,7 @@ fn obstacle(arena: std.mem.Allocator, case: Case, words: []const core.Word) erro
     var defined: std.ArrayList([]const u8) = .empty;
     try defined.append(arena, "ZP");
     var defining = false;
+    var radix: u8 = 10;
     for (case.steps) |step| {
         if (step != .line) continue;
         var naming = false;
@@ -144,8 +146,9 @@ fn obstacle(arena: std.mem.Allocator, case: Case, words: []const core.Word) erro
                 naming = false;
                 continue;
             }
-            if (isNumber(token) or contains(defined.items, token)) continue;
+            if (contains(defined.items, token)) continue;
             if (!isWord(token, words)) {
+                if (isNumber(token, radix)) continue;
                 const message = try std.fmt.allocPrint(arena, "\r{s}  ?", .{token});
                 if (!std.mem.endsWith(u8, step.line.output, message)) return token;
                 break; // 行の残りは捨てられる
@@ -154,6 +157,12 @@ fn obstacle(arena: std.mem.Allocator, case: Case, words: []const core.Word) erro
             naming = !defining and std.mem.eql(u8, token, ":");
             if (naming) defining = true;
             if (std.mem.eql(u8, token, ";")) defining = false;
+            // 基数を変える語は、対話で実行したときだけ追う
+            if (!defining) {
+                if (std.mem.eql(u8, token, "HEX")) radix = 16;
+                if (std.mem.eql(u8, token, "DEC")) radix = 10;
+                if (std.mem.eql(u8, token, "OCT")) radix = 8;
+            }
         }
     }
     return null;
@@ -169,10 +178,13 @@ fn isWord(token: []const u8, words: []const core.Word) bool {
     return false;
 }
 
-fn isNumber(token: []const u8) bool {
+fn isNumber(token: []const u8, radix: u8) bool {
     const digits = if (token[0] == '-') token[1..] else token;
     if (digits.len == 0) return false;
-    for (digits) |char| if (!std.ascii.isDigit(char)) return false;
+    for (digits) |char| {
+        const value = std.fmt.charToDigit(char, radix) catch return false;
+        if (std.ascii.isLower(char) or value >= radix) return false;
+    }
     return true;
 }
 
@@ -301,7 +313,10 @@ test "辞書を調べる行を読む" {
 }
 
 fn expectObstacle(arena: *std.heap.ArenaAllocator, expected: ?[]const u8, text: []const u8) !void {
-    const words = [_]core.Word{ .{ .name = "+", .xt = "a" }, .{ .name = ".", .xt = "b" }, .{ .name = ":", .xt = "c" }, .{ .name = ";", .xt = "d" } };
+    const words = [_]core.Word{
+        .{ .name = "+", .xt = "a" },   .{ .name = ".", .xt = "b" },   .{ .name = ":", .xt = "c" },   .{ .name = ";", .xt = "d" },
+        .{ .name = "HEX", .xt = "e" }, .{ .name = "DEC", .xt = "f" }, .{ .name = "OCT", .xt = "g" },
+    };
     const cases = try parseForTest(arena, text);
     const actual = try obstacle(arena.allocator(), cases[0], &words);
     if (expected) |reason| try testing.expectEqualStrings(reason, actual.?) else try testing.expectEqual(null, actual);
@@ -315,6 +330,12 @@ test "ない語を使うケースを対象外にする" {
     try expectObstacle(&arena, "INPUT への応答", "@ A\n> 1\n< 2\n");
     try expectObstacle(&arena, "-", "@ A\n> -\n");
     try expectObstacle(&arena, "{A}", "@ A\n> {A} .\n");
+    try expectObstacle(&arena, "FF", "@ A\n> FF .\n");
+    try expectObstacle(&arena, "ff", "@ A\n> HEX ff .\n");
+    try expectObstacle(&arena, "8", "@ A\n> OCT 17 8 .\n");
+    try expectObstacle(&arena, "FF", "@ A\n> HEX FF DEC FF .\n");
+    try expectObstacle(&arena, "FF", "@ A\n> : ZX HEX ; FF .\n");
+    try expectObstacle(&arena, null, "@ A\n> HEX -FF DEC . OCT 17 .\n");
 }
 
 test "ケースの中で定義した名前と ZP は使える" {
