@@ -235,6 +235,7 @@ code_fetch:
 xt_cr:          DW next
 xt_colon:       DW next
 xt_semicolon:   DW next
+xt_forget:      DW next
         INCLUDE "stub.asm"
 xt_msec:        DW next
 xt_keys:        DW next

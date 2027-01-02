@@ -610,4 +610,6 @@ code_0branch:
         INCLUDE "../../cpu/z80/sound.asm"
         INCLUDE "helpers.asm"
 
-dict_initial:                                   ; 初期辞書が付く。以後に何も置かない
+; 語は番地で呼ぶので、初期辞書は付けない。付けるとスタックまでの領域に収まらない。
+dict_initial:   DW 0
+image_end:

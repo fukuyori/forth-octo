@@ -36,6 +36,7 @@ pub fn build(b: *std.Build) void {
         .{ "--all", "tests/core/shape.txt" },
         .{ "--all", "tests/core/time.txt" },
         .{ "--all", "tests/core/sound.txt" },
+        .{ "--all", "tests/core/forget.txt" },
     });
 
     const test_step = b.step("test", "ROM不要の公開試験（初期辞書、配置、CMT生成の検査）");
@@ -49,7 +50,7 @@ pub fn build(b: *std.Build) void {
         .{ .source = "tests/pc8001mkiisr/number.asm", .output = "pc8001mkiisr/test/number", .dictionary = false },
         .{ .source = "tests/pc8001mkiisr/compat.asm", .output = "pc8001mkiisr/test/compat", .dictionary = true, .data = compat_cases },
         .{ .source = "tests/pc8001mkiisr/graphics.asm", .output = "pc8001mkiisr/test/graphics", .dictionary = true, .data = graphics_cases },
-        .{ .source = "tests/pc8001mkiisr/load.asm", .output = "pc8001mkiisr/test/load", .dictionary = true },
+        .{ .source = "tests/pc8001mkiisr/load.asm", .output = "pc8001mkiisr/test/load", .dictionary = false },
     }) |image| test_step.dependOn(addImage(b, tools, image));
 }
 

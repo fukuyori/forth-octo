@@ -176,10 +176,12 @@ parse_word:
         or a
         ret
 
-; word_start と word_length の示す語を出力する。AF、B、HL を壊す。
+; word_start と word_length の示す語を出力する。長さは0でもよい。AF、B、HL を壊す。
 put_word:
         ld hl, (word_start)
         ld a, (word_length)
+        or a
+        ret z
         ld b, a
 .char:
         ld a, (hl)
@@ -266,6 +268,27 @@ code_semicolon:
         ld hl, xt_exit
         call define_cell
         call end_definition
+        jp next
+
+; FORGET 名前 ( -- ) 名前で見つかる語と、それより後に作った語、確保した領域を消す。名前は
+; 実行中の行の続きから読む。即時ではないので、定義の中では組み込まれ、その定義を実行した
+; ときに働く。名前がない、辞書にない、初期辞書の語のどれかなら、未定義語と同じエラーにする。
+; 定義の途中なら : と同じエラーにする。実行中の語を消しても、本体は次の定義まで残る
+xt_forget:      DW code_forget
+code_forget:
+        ld hl, compile_error_text
+        ld a, (compiling)
+        or a
+        jp nz, abort_message
+        push bc
+        call parse_word
+        ld (word_start), de
+        ld (word_length), a
+        call dict_find                          ; 名前がなければ長さ0で、見つからない
+        scf
+        call nz, dict_forget
+        jp c, undefined
+        pop bc
         jp next
 
 ok_text:        DB "  OK", 13, 0

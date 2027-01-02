@@ -24,6 +24,7 @@ pub const words = [_]Word{
     .{ .name = "CR", .xt = "xt_cr" },
     .{ .name = ":", .xt = "xt_colon" },
     .{ .name = ";", .xt = "xt_semicolon", .immediate = true },
+    .{ .name = "FORGET", .xt = "xt_forget" },
     // docs/graphics-sound-api.ja.md の語
     .{ .name = "CAP", .xt = "xt_cap", .needs = 1 },
     .{ .name = "GOPEN", .xt = "xt_gopen" },

@@ -211,3 +211,24 @@ dict_discard:
         ld hl, (dict_new)
         ld (dict_here), hl
         ret
+
+; HL の見出しの語と、それより後に作った語、確保した領域を消す。見出しが DICT_BASE から
+; DICT_LIMIT の外（初期辞書）なら何もせずに C=1、消したら C=0 で戻る。BC を保つ。
+; 消した語の本体とデータは、次に空き領域を使うまで残る。
+dict_forget:
+        ex de, hl
+        ld hl, $10000 - DICT_BASE
+        add hl, de
+        ccf
+        ret c
+        ld hl, $10000 - DICT_LIMIT
+        add hl, de
+        ret c
+        ex de, hl
+        ld (dict_here), hl
+        ld e, (hl)                              ; 作ったときの最新の見出しに戻す
+        inc hl
+        ld d, (hl)
+        ld (dict_latest), de
+        ret
+        ASSERT DICT_BASE > 0

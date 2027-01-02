@@ -327,6 +327,9 @@ right_ones:
         ld a, (hl)
         pop hl
         ret
+        IF low $ > $100 - 9                     ; 表がページをまたがないように詰める
+        ALIGN 256
+        ENDIF
 .values:        DB $FF, $7F, $3F, $1F, $0F, $07, $03, $01, $00
         ASSERT high .values == high ($ - 1)
 
