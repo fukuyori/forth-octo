@@ -21,12 +21,10 @@ DSTACK_LIMIT    EQU DSTACK_TOP - DSTACK_CELLS * 2 - DSTACK_RESERVE
         ASSERT DSTACK_TOP <= RSTACK_LIMIT
         ASSERT DSTACK_LIMIT > RESIDENT_BASE
 
-; 対象機上で作る定義とデータの領域。初期辞書の見出しはイメージの末尾に置く。
+; 対象機上で作る定義とデータの領域。DICT_LIMIT（この番地は含まない）はイメージの先頭で、
+; 大きさで決まるので nonresident.asm で定義する。初期辞書を付けない試験イメージは RESIDENT_BASE にする。
 ; VRAM の窓に隠れるので、プレーンを選んでいる間は参照できない。
 DICT_BASE       EQU OCTO_BASE
-DICT_LIMIT      EQU RESIDENT_BASE ; この番地は含まない
-        ASSERT DICT_BASE < DICT_LIMIT
-        ASSERT DICT_BASE >= OCTO_BASE && DICT_LIMIT <= RESIDENT_BASE
 
 TEXT_VRAM       EQU $F3C8       ; N80SR-BASIC 起動時のテキスト画面
 TEXT_STRIDE     EQU 120         ; 1行のバイト数（文字80、属性40）

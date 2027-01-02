@@ -1,8 +1,11 @@
 // SPDX-License-Identifier: MIT
 //! 生バイナリを、PC-8001 系モニターの L で読める CMT に変換する。
 //! 使い方: cmt 入力.bin シンボル表.sym 出力.cmt
-//!         cmt --data 入力.bin 出力.cmt
-//! --data は、試験イメージが使うデータを $9000 から読み込むテープにする。
+//!         cmt --data 入力.bin シンボル表.sym 出力.cmt
+//! イメージは image_start から image_end の手前まで。$C000 より前（非常駐部）から始まってよく、
+//! 実行を始める番地 cold は $C000 以降に置く。
+//! --data は、試験イメージが使うデータを $9000 から読み込むテープにする。後から読むイメージと
+//! 重ならないことを、そのイメージのシンボル表で調べる。
 const std = @import("std");
 const symbols = @import("symbols.zig");
 
@@ -33,9 +36,9 @@ fn checkLayout(layout: Layout, length: usize) LayoutError!void {
     if (layout.entry < resident_base) return error.EntryNotResident;
 }
 
-/// データは常駐部の手前までに収める。
-fn checkData(length: usize) LayoutError!void {
-    if (octo_base + length > resident_base) return error.DataTooLong;
+/// データはイメージの手前までに収める。
+fn checkData(length: usize, image_start: u32) LayoutError!void {
+    if (octo_base + length > image_start) return error.DataTooLong;
 }
 
 /// 対象のバイトと合わせて 256 を法に 0 になる値。
@@ -70,15 +73,20 @@ pub fn main(init: std.process.Init) !void {
     const arena = init.arena.allocator();
     const io = init.io;
     const args = try init.minimal.args.toSlice(arena);
-    if (args.len != 4) {
-        std.debug.print("usage: cmt input.bin symbols.sym output.cmt\n       cmt --data input.bin output.cmt\n", .{});
+    const for_data = args.len == 5 and std.mem.eql(u8, args[1], "--data");
+    if (args.len != 4 and !for_data) {
+        std.debug.print("usage: cmt input.bin symbols.sym output.cmt\n       cmt --data input.bin symbols.sym output.cmt\n", .{});
         return error.InvalidArguments;
     }
     const cwd = std.Io.Dir.cwd();
-    if (std.mem.eql(u8, args[1], "--data")) {
+    if (for_data) {
         const data = try cwd.readFileAlloc(io, args[2], arena, .limited(0x10000));
-        try checkData(data.len);
-        return cwd.writeFile(io, .{ .sub_path = args[3], .data = try encode(arena, octo_base, data) });
+        const image = try readLayout(try cwd.readFileAlloc(io, args[3], arena, .limited(1 << 20)));
+        checkData(data.len, image.start) catch |err| {
+            std.debug.print("データ {d} バイトが、イメージの先頭 0x{X} までの {d} バイトに収まりません\n", .{ data.len, image.start, image.start -| octo_base });
+            return err;
+        };
+        return cwd.writeFile(io, .{ .sub_path = args[4], .data = try encode(arena, octo_base, data) });
     }
     const binary = try cwd.readFileAlloc(io, args[1], arena, .limited(0x10000));
     const symbol_text = try cwd.readFileAlloc(io, args[2], arena, .limited(1 << 20));
@@ -125,7 +133,10 @@ test "配置の誤りを拒否する" {
     try testing.expectError(error.EntryOutsideImage, checkLayout(.{ .start = 0xC000, .end = 0xC010, .entry = 0xC010, .limit = 0xE000 }, 16));
     try testing.expectError(error.EntryNotResident, checkLayout(.{ .start = 0x9000, .end = 0xC010, .entry = 0xBFFF, .limit = 0xE000 }, 0x3010));
     try checkLayout(.{ .start = 0xC000, .end = 0xC010, .entry = 0xC000, .limit = 0xC010 }, 16);
-    try checkData(0x3000);
-    try testing.expectError(error.DataTooLong, checkData(0x3001));
+    try checkLayout(.{ .start = 0xBF00, .end = 0xC010, .entry = 0xC000, .limit = 0xE000 }, 0x110);
+    try checkData(0x3000, 0xC000);
+    try testing.expectError(error.DataTooLong, checkData(0x3001, 0xC000));
+    try checkData(0x2F00, 0xBF00);
+    try testing.expectError(error.DataTooLong, checkData(0x2F01, 0xBF00));
     try testing.expectError(error.StackOverlap, checkLayout(.{ .start = 0xC000, .end = 0xC010, .entry = 0xC000, .limit = 0xC00F }, 16));
 }

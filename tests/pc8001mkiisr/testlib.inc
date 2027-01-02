@@ -1,21 +1,21 @@
 ; SPDX-License-Identifier: MIT
-; 対象機上の試験イメージの共通部分。ORG の直後で読み込む。
+; 対象機上の試験イメージの共通部分。RESIDENT_BASE の位置で読み込む。
 ; 各ケースのスレッドを実行し、出力（xt_out が受け取った値）と、終了時のデータスタックの
 ; 値・順序・深さ、戻りスタックの深さを照合する。失敗したケースは NG と名前を表示する。
 ;
 ; 読み込む側で定義するもの
 ;   cases、CASE_TOTAL        ケースの並びと個数。並びは名前の代わりの0で終わる
 ;   pass_text、fail_text     最後に表示する文字列
-;   PATTERN_LOW、PATTERN_LOW_END  $9000～$BFFF のうち、変わってはならない範囲（終わりは含まない）
+;   image_start              イメージの先頭。初期辞書を付けなければ RESIDENT_BASE
+;   PATTERN_LOW、PATTERN_LOW_END  $9000 からイメージの手前のうち、変わってはならない範囲（終わりは含まない）
 ;   PATTERN_HIGH             DSTACK_LIMIT の手前までの、変わってはならない領域の先頭
 
-image_start:
 cold:
         di
         ld sp, test_stack_top
         call con_init
         ld hl, PATTERN_LOW                      ; イメージの外に番地から決まる値を書いておく
-        ld bc, RESIDENT_BASE - PATTERN_LOW
+        ld bc, image_start - PATTERN_LOW
         call fill_pattern
         ld hl, PATTERN_HIGH
         ld bc, DSTACK_LIMIT - PATTERN_HIGH

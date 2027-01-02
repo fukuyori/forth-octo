@@ -10,6 +10,7 @@
 //!   ! LEFT n   辞書の空きが n バイトであることを調べる
 //!   ! MARK     空き領域の先頭と最新の見出しを記録する
 //!   ! SAME     その2つが記録した値と同じであることを調べる
+//!   ! EMPTY    空き領域の先頭が初めの位置にあることを調べる
 //!
 //! 出力の並び。2バイトの値は下位バイトが先
 //!   ケースの総数（2バイト）
@@ -18,6 +19,7 @@
 //!   3、長さ、入力の1行、長さ、期待する出力
 //!   4、n（2バイト）            FREE。以下 5、n は LEFT、6 は MARK、7 は SAME
 //!   8                          `: ZP . CR ;` を入力する。応答が「  OK」だけであることも調べる
+//!   9                          EMPTY
 //!   0                          終わり
 //! 期待する出力の改行は13とする。行の実行後に出る「  OK」と改行は含めず、対象機側で調べる。
 const std = @import("std");
@@ -33,6 +35,7 @@ const Step = union(enum) {
     left: u16,
     mark,
     same,
+    empty,
 };
 const Case = struct {
     id: []const u8,
@@ -106,6 +109,7 @@ fn directive(content: []const u8) error{InvalidLine}!Step {
     } else {
         if (std.mem.eql(u8, name, "MARK")) return .mark;
         if (std.mem.eql(u8, name, "SAME")) return .same;
+        if (std.mem.eql(u8, name, "EMPTY")) return .empty;
     }
     return error.InvalidLine;
 }
@@ -187,6 +191,7 @@ fn appendCase(gpa: std.mem.Allocator, out: *std.ArrayList(u8), case: Case, pream
         .left => |count| try appendCount(gpa, out, 5, count),
         .mark => try out.append(gpa, 6),
         .same => try out.append(gpa, 7),
+        .empty => try out.append(gpa, 9),
     };
 }
 
@@ -280,11 +285,11 @@ test "書式の誤りを拒否する" {
 test "辞書を調べる行を読む" {
     var arena = std.heap.ArenaAllocator.init(testing.allocator);
     defer arena.deinit();
-    const cases = try parseForTest(&arena, "@ A\n! FREE 300\n! MARK\n> 1 .\n= 1\n! SAME\n! LEFT 0\n");
+    const cases = try parseForTest(&arena, "@ A\n! FREE 300\n! MARK\n> 1 .\n= 1\n! SAME\n! LEFT 0\n! EMPTY\n");
     try testing.expectEqualDeep(@as([]const Step, &.{
-        .{ .free = 300 }, .mark, .{ .line = .{ .input = "1 .", .output = "1" } }, .same, .{ .left = 0 },
+        .{ .free = 300 }, .mark, .{ .line = .{ .input = "1 .", .output = "1" } }, .same, .{ .left = 0 }, .empty,
     }), cases[0].steps);
-    for ([_][]const u8{ "!", "! FREE", "! FREE x", "! MARK 1", "! OTHER", "! LEFT 1 2" }) |line| {
+    for ([_][]const u8{ "!", "! FREE", "! FREE x", "! MARK 1", "! EMPTY 1", "! OTHER", "! LEFT 1 2" }) |line| {
         try testing.expectError(error.InvalidLine, parseForTest(&arena, try std.mem.concat(arena.allocator(), u8, &.{ "@ A\n", line, "\n" })));
     }
     try testing.expectError(error.MissingInput, parseForTest(&arena, "@ A\n! MARK\n= 1\n"));
@@ -331,9 +336,9 @@ test "ケースを対象機用の並びにする" {
     var out: std.ArrayList(u8) = .empty;
     defer out.deinit(testing.allocator);
     const case: Case = .{ .id = "A", .responds = false, .steps = &.{
-        .{ .line = .{ .input = "1 .", .output = "1" } }, .{ .free = 300 }, .{ .left = 2 }, .mark, .same,
+        .{ .line = .{ .input = "1 .", .output = "1" } }, .{ .free = 300 }, .{ .left = 2 }, .mark, .same, .empty,
     } };
-    const steps = "\x03\x031 .\x011\x04\x2C\x01\x05\x02\x00\x06\x07";
+    const steps = "\x03\x031 .\x011\x04\x2C\x01\x05\x02\x00\x06\x07\x09";
     try appendCase(testing.allocator, &out, case, false);
     try testing.expectEqualSlices(u8, "\x02A\x00" ++ steps, out.items);
     out.clearRetainingCapacity();

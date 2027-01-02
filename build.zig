@@ -5,6 +5,8 @@ const Tools = struct {
     sjasmplus: []const u8,
     dict: *std.Build.Step.Compile,
     cmt: *std.Build.Step.Compile,
+    /// 初期辞書の大きさを書いた initial-dict.inc のあるディレクトリ
+    initial: std.Build.LazyPath,
 };
 
 pub fn build(b: *std.Build) void {
@@ -16,10 +18,14 @@ pub fn build(b: *std.Build) void {
     const words_module = hostModule(b, "core/words.zig");
     dict_module.addImport("words", words_module);
     compat_module.addImport("words", words_module);
+    const dict_tool = b.addExecutable(.{ .name = "dict", .root_module = dict_module });
+    const measure = b.addRunArtifact(dict_tool);
+    measure.addArg("size");
     const tools: Tools = .{
         .sjasmplus = sjasmplus,
-        .dict = b.addExecutable(.{ .name = "dict", .root_module = dict_module }),
+        .dict = dict_tool,
         .cmt = b.addExecutable(.{ .name = "cmt", .root_module = cmt_module }),
+        .initial = measure.addOutputFileArg("initial-dict.inc").dirname(),
     };
 
     const compat_tool = b.addExecutable(.{ .name = "compat", .root_module = compat_module });
@@ -50,7 +56,7 @@ pub fn build(b: *std.Build) void {
         .{ .source = "tests/pc8001mkiisr/number.asm", .output = "pc8001mkiisr/test/number", .dictionary = false },
         .{ .source = "tests/pc8001mkiisr/compat.asm", .output = "pc8001mkiisr/test/compat", .dictionary = true, .data = compat_cases },
         .{ .source = "tests/pc8001mkiisr/graphics.asm", .output = "pc8001mkiisr/test/graphics", .dictionary = true, .data = graphics_cases },
-        .{ .source = "tests/pc8001mkiisr/load.asm", .output = "pc8001mkiisr/test/load", .dictionary = false },
+        .{ .source = "tests/pc8001mkiisr/load.asm", .output = "pc8001mkiisr/test/load", .dictionary = true },
     }) |image| test_step.dependOn(addImage(b, tools, image));
 }
 
@@ -80,39 +86,36 @@ const Image = struct {
     source: []const u8,
     /// 配置先のパス。拡張子を除く
     output: []const u8,
-    /// 末尾に初期辞書を付ける
+    /// 先頭に初期辞書を付ける
     dictionary: bool,
-    /// イメージより先に $9000 から読み込むデータ。`output`-data.cmt にする
+    /// イメージより先に $9000 から読み込むデータ。`output`-data.cmt にする。イメージと重ならないこと
     data: ?std.Build.LazyPath = null,
 };
 
-/// アセンブルし、必要なら初期辞書を付け、CMT に変換して配置する。
+/// アセンブルし、必要なら初期辞書を前に付け、CMT に変換して配置する。初期辞書を付けるイメージは、
+/// 非常駐部の大きさを求めるアセンブルと、本番のアセンブルの2回を行う。
 fn addImage(b: *std.Build, tools: Tools, image: Image) *std.Build.Step {
     const name = std.fs.path.basename(image.output);
     const assemble = b.addSystemCommand(&.{ tools.sjasmplus, "--nologo", "--nofakes", "-Wno-backslash" });
     var binary = assemble.addPrefixedOutputFileArg("--raw=", b.fmt("{s}.bin", .{name}));
-    var symbols = assemble.addPrefixedOutputFileArg("--sym=", b.fmt("{s}.sym", .{name}));
+    const symbols = assemble.addPrefixedOutputFileArg("--sym=", b.fmt("{s}.sym", .{name}));
     const listing = assemble.addPrefixedOutputFileArg("--lst=", b.fmt("{s}.lst", .{name}));
+    if (image.dictionary) {
+        // 非常駐部の先頭は共通語のコードの大きさで決まるので、先に大きさだけを求める。
+        const measure = b.addSystemCommand(&.{ tools.sjasmplus, "--nologo", "--nofakes", "-Wno-backslash", "-DMEASURE" });
+        _ = measure.addPrefixedOutputFileArg("--raw=", b.fmt("{s}-measure.bin", .{name}));
+        const measured = measure.addPrefixedOutputFileArg("--sym=", b.fmt("{s}-measure.sym", .{name}));
+        measure.addPrefixedDirectoryArg("--inc=", tools.initial);
+        measure.addFileArg(b.path(image.source));
+        addSources(b, measure);
+        const size = b.addRunArtifact(tools.dict);
+        size.addArg("code-size");
+        size.addFileArg(measured);
+        assemble.addPrefixedDirectoryArg("--inc=", tools.initial);
+        assemble.addPrefixedDirectoryArg("--inc=", size.addOutputFileArg("nonresident-size.inc").dirname());
+    }
     assemble.addFileArg(b.path(image.source));
-    for ([_][]const u8{
-        "platform/pc8001mkiisr/memory.inc",
-        "platform/pc8001mkiisr/console.asm",
-        "platform/pc8001mkiisr/graphics.asm",
-        "platform/pc8001mkiisr/interrupt.asm",
-        "platform/pc8001mkiisr/sound.asm",
-        "cpu/z80/kernel.asm",
-        "cpu/z80/dictionary.asm",
-        "cpu/z80/number.asm",
-        "cpu/z80/interpreter.asm",
-        "cpu/z80/graphics.asm",
-        "cpu/z80/time.asm",
-        "cpu/z80/sound.asm",
-        "tests/pc8001mkiisr/compat.asm",
-        "tests/pc8001mkiisr/helpers.asm",
-        "tests/pc8001mkiisr/pattern.inc",
-        "tests/pc8001mkiisr/stub.asm",
-        "tests/pc8001mkiisr/testlib.inc",
-    }) |path| assemble.addFileInput(b.path(path));
+    addSources(b, assemble);
 
     if (image.dictionary) {
         const attach = b.addRunArtifact(tools.dict);
@@ -120,7 +123,6 @@ fn addImage(b: *std.Build, tools: Tools, image: Image) *std.Build.Step {
         attach.addFileArg(binary);
         attach.addFileArg(symbols);
         binary = attach.addOutputFileArg(b.fmt("{s}.bin", .{name}));
-        symbols = attach.addOutputFileArg(b.fmt("{s}.sym", .{name}));
     }
 
     const convert = b.addRunArtifact(tools.cmt);
@@ -131,6 +133,7 @@ fn addImage(b: *std.Build, tools: Tools, image: Image) *std.Build.Step {
         const convert_data = b.addRunArtifact(tools.cmt);
         convert_data.addArg("--data");
         convert_data.addFileArg(data);
+        convert_data.addFileArg(symbols);
         const data_tape = convert_data.addOutputFileArg(b.fmt("{s}-data.cmt", .{name}));
         b.getInstallStep().dependOn(&b.addInstallFile(data_tape, b.fmt("{s}-data.cmt", .{image.output})).step);
         convert.step.dependOn(&convert_data.step);
@@ -142,4 +145,29 @@ fn addImage(b: *std.Build, tools: Tools, image: Image) *std.Build.Step {
         b.getInstallStep().dependOn(&b.addInstallFile(item[0], b.fmt("{s}.{s}", .{ image.output, item[1] })).step);
     }
     return &convert.step;
+}
+
+/// INCLUDE で読むファイルが変わったら、アセンブルをやり直す。
+fn addSources(b: *std.Build, assemble: *std.Build.Step.Run) void {
+    for ([_][]const u8{
+        "platform/pc8001mkiisr/memory.inc",
+        "platform/pc8001mkiisr/nonresident.asm",
+        "platform/pc8001mkiisr/console.asm",
+        "platform/pc8001mkiisr/graphics.asm",
+        "platform/pc8001mkiisr/interrupt.asm",
+        "platform/pc8001mkiisr/sound.asm",
+        "cpu/z80/kernel.asm",
+        "cpu/z80/dictionary.asm",
+        "cpu/z80/number.asm",
+        "cpu/z80/interpreter.asm",
+        "cpu/z80/graphics.asm",
+        "cpu/z80/time.asm",
+        "cpu/z80/sound.asm",
+        "cpu/z80/words.asm",
+        "tests/pc8001mkiisr/compat.asm",
+        "tests/pc8001mkiisr/helpers.asm",
+        "tests/pc8001mkiisr/pattern.inc",
+        "tests/pc8001mkiisr/stub.asm",
+        "tests/pc8001mkiisr/testlib.inc",
+    }) |path| assemble.addFileInput(b.path(path));
 }

@@ -6,20 +6,23 @@
 ; データは tools/compat.zig が作り、$9000 から読み込む。定義の領域を空けるため、始めに
 ; ROM と同じ番地の下位RAMへ写し、終わるまで下位RAMを選んでおく。ROM は使わない。
 ; やり直すときは、データも読み込み直すこと。
+; 非常駐部（初期辞書と共通語）も下位RAMへ写しておき、終わりに変わっていないことを調べる。
 
         INCLUDE "../../platform/pc8001mkiisr/memory.inc"
 
 PATTERN_LOW     EQU DICT_BASE + $800            ; この前後は試験で定義に使う
 PATTERN_LOW_END EQU DICT_LIMIT - $1500
-PATTERN_HIGH    EQU dict_initial + 320         ; 初期辞書の分を空ける
+PATTERN_HIGH    EQU image_end
 
 PORT_LOW_RAM    EQU $E2
 LOW_RAM         EQU $11                         ; $0000～$7FFF の読出しと書込みを RAM にする
 cases           EQU 0
+nonresident_copy EQU $4000                      ; 試験データの後ろ
+        ASSERT cases + DICT_LIMIT - DICT_BASE <= nonresident_copy
+        ASSERT nonresident_copy + RESIDENT_BASE - image_start <= $8000
 
-        ORG RESIDENT_BASE
+        INCLUDE "../../platform/pc8001mkiisr/nonresident.asm"
 
-image_start:
         INCLUDE "../../platform/pc8001mkiisr/interrupt.asm"
 
 main:
@@ -29,15 +32,17 @@ main:
         ld de, cases
         ld bc, DICT_LIMIT - DICT_BASE
         ldir
+        ld hl, image_start
+        ld de, nonresident_copy
+        ld bc, RESIDENT_BASE - image_start
+        ldir
         call screen.con_init
         ld hl, PATTERN_LOW
-        ld bc, RESIDENT_BASE - PATTERN_LOW
+        ld bc, DICT_LIMIT - PATTERN_LOW
         call fill_pattern
         ld hl, PATTERN_HIGH
         ld bc, DSTACK_LIMIT - PATTERN_HIGH
         call fill_pattern
-        ld hl, (image_start)                    ; 辞書の上限を越えた書込みを調べる
-        ld (first_cell), hl
         ld hl, cases + 2
         ld (case_ptr), hl
 
@@ -66,11 +71,19 @@ next_case:
         jp forth_cold
 
 finish:
-        ld hl, (image_start)
-        ld de, (first_cell)
-        or a
-        sbc hl, de
+        ld hl, image_start                      ; 辞書の上限を越えた書込みを調べる
+        ld de, nonresident_copy
+        ld bc, RESIDENT_BASE - image_start
+.nonresident:
+        ld a, (de)
+        cp (hl)
         jr nz, .memory
+        inc hl
+        inc de
+        dec bc
+        ld a, b
+        or c
+        jr nz, .nonresident
         ld hl, PATTERN_LOW
         ld bc, PATTERN_LOW_END - PATTERN_LOW
         call check_pattern
@@ -243,8 +256,10 @@ con_getline:
         call screen.con_emit
         jp next_case
 
-; 種類 A（4～7）の辞書の操作を行う。HL は種類の次を指し、その操作の次まで進む。
+; 種類 A（4～7、9）の辞書の操作を行う。HL は種類の次を指し、その操作の次まで進む。
 directive:
+        cp 9
+        jr z, .empty
         cp 6
         jr z, .mark
         jr nc, .same
@@ -265,6 +280,11 @@ directive:
 .left:
         push hl
         ld hl, (dict_here)
+        jr .compare
+.empty:
+        push hl
+        ld hl, (dict_here)
+        ld de, DICT_BASE
         jr .compare
 .mark:
         ld de, (dict_here)
@@ -322,7 +342,6 @@ expect_left:    DB 0
 ok_matched:     DB 0                            ; 「  OK」の照合に入ったら1
 marked_here:    DW 0
 marked_latest:  DW 0
-first_cell:     DW 0
 passed:         DW 0
 checking:       DB 0
 case_bad:       DB 0
@@ -346,5 +365,5 @@ case_bad:       DB 0
         ENDIF
         INCLUDE "../../cpu/z80/time.asm"
 
-dict_initial:                                   ; 初期辞書が付く。以後に何も置かない
-        ASSERT PATTERN_HIGH < DSTACK_LIMIT
+image_end:
+        ASSERT image_end < DSTACK_LIMIT

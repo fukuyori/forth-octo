@@ -12,7 +12,7 @@
 ; tools/dict.zig が同じ形で作る。
 ;
 ; 番地
-;   dict_initial  初期辞書の最新の見出しの番地を入れたセル。イメージの末尾にあり、変えない
+;   dict_initial  初期辞書の最新の見出しの番地を入れたセル。DICT_LIMIT 以上にあり、変えない
 ; 変数
 ;   dict_latest  最新の見出しの番地
 ;   dict_here    空き領域の先頭。DICT_BASE から DICT_LIMIT へ伸びる
@@ -231,4 +231,4 @@ dict_forget:
         ld d, (hl)
         ld (dict_latest), de
         ret
-        ASSERT DICT_BASE > 0
+        ASSERT DICT_BASE > 0 && DICT_BASE < DICT_LIMIT

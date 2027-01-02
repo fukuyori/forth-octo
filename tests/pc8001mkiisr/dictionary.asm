@@ -6,9 +6,10 @@
 
 PATTERN_LOW     EQU DICT_BASE + $300            ; この前後は試験で見出しを書く
 PATTERN_LOW_END EQU DICT_LIMIT - $100
-PATTERN_HIGH    EQU dict_initial + 1024          ; 初期辞書の分を空ける
+PATTERN_HIGH    EQU image_end
 
-        ORG RESIDENT_BASE
+        DEFINE HEADERS_ONLY
+        INCLUDE "../../platform/pc8001mkiisr/nonresident.asm"
 
         INCLUDE "testlib.inc"
 
@@ -811,5 +812,5 @@ add_xt:         DW 0
 add_flag:       DW 0
 saved_latest:   DW 0
 
-dict_initial:                                   ; 初期辞書が付く。以後に何も置かない
-        ASSERT PATTERN_HIGH < DSTACK_LIMIT
+image_end:
+        ASSERT image_end < DSTACK_LIMIT

@@ -25,8 +25,7 @@
 ;   mark_end     60秒が過ぎた。この後に終わりの表示をする
 
         INCLUDE "../../platform/pc8001mkiisr/memory.inc"
-
-        ORG RESIDENT_BASE
+        INCLUDE "../../platform/pc8001mkiisr/nonresident.asm"
 
 LOAD_MSEC       EQU 60000
 TUNE_MSEC       EQU 500                         ; 音程を変える間隔
@@ -43,7 +42,6 @@ M_RIGHT         EQU 216
 M_TOP           EQU 76
 M_BOTTOM        EQU 140
 
-image_start:
         INCLUDE "../../platform/pc8001mkiisr/interrupt.asm"
 
 main:
@@ -610,6 +608,5 @@ code_0branch:
         INCLUDE "../../cpu/z80/sound.asm"
         INCLUDE "helpers.asm"
 
-; 語は番地で呼ぶので、初期辞書は付けない。付けるとスタックまでの領域に収まらない。
-dict_initial:   DW 0
 image_end:
+        ASSERT image_end <= DSTACK_LIMIT

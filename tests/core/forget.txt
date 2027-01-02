@@ -1,6 +1,6 @@
 # FORGET の試験。書式は tests/core/definition.txt と同じ。描画の試験イメージで実行し、
 # そこだけにある HERE、C,、- も使う。Forth Octo の試験で、互換の合格数に含めない。
-# 辞書の領域は 12288 バイトで、! LEFT 12288 は利用者の定義が1つもないことを示す。
+# ! EMPTY は、利用者の定義とデータが1つもないことを示す。
 
 # 消した語より後の語も消え、前の語は残る
 @ FORGET-LATER
@@ -48,7 +48,7 @@
 = 11
 > FORGET ZA
 ! SAME
-! LEFT 12288
+! EMPTY
 > ZA
 =
 = ZA  ?
@@ -80,7 +80,7 @@
 > : ZA 1 ; : ZB ZA ; : ZC ZB ;
 > FORGET ZA
 ! SAME
-! LEFT 12288
+! EMPTY
 > ZA
 =
 = ZA  ?
@@ -96,7 +96,7 @@
 @ FORGET-HERE
 > HERE : ZA 1 ; : ZB 2 ; FORGET ZA HERE - .
 = 0
-! LEFT 12288
+! EMPTY
 ! FREE 40
 ! MARK
 > : ZA 1 2 3 ;
@@ -172,7 +172,7 @@
 =
 = ZABCE  ?
 > FORGET ZABCDX
-! LEFT 12288
+! EMPTY
 > ZABCDEF
 =
 = ZABCDEF  ?
@@ -209,7 +209,7 @@
 > 7 DUP + . ZA .
 = 141
 > FORGET ZA
-! LEFT 12288
+! EMPTY
 
 # 初期辞書の語を再定義した語は消せる。初期辞書の語が再び見える
 @ FORGET-BUILTIN-REDEFINED
@@ -248,7 +248,7 @@
 > FORGET ZA FORGET ZA ZA .
 =
 = ZA  ?
-! LEFT 12288
+! EMPTY
 > : ZA 2 ; ZA .
 = 2
 
@@ -354,7 +354,7 @@
 > 901 ZF ZF 5 . .
 = 5901
 ! SAME
-! LEFT 12288
+! EMPTY
 > .
 =  STACK UNDER FLOW ! 
 > ZF
